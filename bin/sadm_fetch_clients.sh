@@ -1469,7 +1469,8 @@ process_servers()
         if [[ "$SYSTEM_ONLINE" != "Y" ]] ; then continue ; fi           # No rsync when offline
 
 
-        # If client backup list was modified on master (if backup_list.tmp exist) then update client.
+        # If client backup list was modified on SADMIN server (if backup_list.tmp exist) 
+        # then update client.
         if [ -r "$LDIR/backup_list.tmp" ]                               # If backup list was modify
            then if [ "$fqdn_server" != "$SADM_SERVER" ] && [ "$server_name" != "$SADM_HOSTNAME" ] 
                    then sadm_write_log "[ INFO ] Update the backup list on '${server_name}'"
