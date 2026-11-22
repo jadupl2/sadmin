@@ -631,7 +631,7 @@ create_backup()
                     then sadm_write_err "[ ERROR #$RC ] Backup Failed."
                          echo "[ ERROR #$RC ] Backup Failed." >>$BACK_LOG 2>&1
                          ((TOTAL_ERROR++))
-                    else echo "Success of Backup - Exit code of $RC" >>$BACK_LOG 2>&1
+                    else echo "[ SUCCESS ] Success of Backup - Exit code of $RC" >>$BACK_LOG 2>&1
                  fi  
         fi 
 
@@ -640,6 +640,7 @@ create_backup()
         # If the backup line is a Directory
         if [[ -d "$backup_line" ]]                                        # Dir to Backup Exist ?
             then backup_dir "$backup_line"                                # Go backup the directory 
+                 RC=$?                                                    # Save Return Code
                  if [[ "$RC" -ne 0 ]] && [[ "$RC" -ne 1 ]]   
                     then MSG="[ ERROR #$RC ] Directory Backup Failed."
                          sadm_write_err "$MSG"
