@@ -301,7 +301,11 @@
 #@2026_11_11 lib v04.92.26 New var. SADM_BACKUP_FILE_CHANGE_ERROR (Y/N) Error file change during backup
 #@2026_11_11 lib v04.92.26 New var. SADM_BACKUP_TOP10_MIN_SIZE, Min. size in MB for 10 biggest files.
 #@2026_11_20 lib v04.93.00 Include loading of new format of Alert Group file (alert_group.json),
-#@2026_11_20 lib v04.93.01 .
+#@2026_11_20 lib v04.93.01 Fix result of 'sadm_server_disks()' function.
+#@2026_11_25 lib v04.93.02 Add 'sadm_exec_script()' & alert group file is now a '.json' file format.
+#@2026_11_25 lib v04.93.03 Add Notify (ntfy) messaging service (see alert_group.json).
+#@2026_11_25 lib v04.93.04 Add fct sadm_send2ntfy(), sadm_ntfy2group(), sadm_sms2group, 
+#                          sadm_email2group, sadm_send2slack
 #===================================================================================================
 trap 'exit 0' 2  
 #set -x
@@ -309,7 +313,7 @@ trap 'exit 0' 2
 
 # V A R I A B L E S      D E F I N I T I O N S
 # --------------------------------------------------------------------------------------------------
-export SADM_LIB_VER="04.93.00"                                          # This Library Version
+export SADM_LIB_VER="04.93.04"                                          # This Library Version
 export SADM_DASH=$(printf %80s |tr ' ' '=')                             # 80 equals sign line
 export SADM_FIFTY_DASH=$(printf %50s |tr ' ' '=')                       # 50 equals sign line
 export SADM_80_DASH=$(printf %80s |tr ' ' '=')                          # 80 equals sign line
@@ -2325,40 +2329,42 @@ sadm_get_kernel_version() {
 # --------------------------------------------------------------------------------------------------
 sadm_server_disks() {
     index=0 ; output_line=""                                            # Init Variables
+
     case "$(sadm_get_ostype)" in
         "LINUX") STMP="/tmp/sadm_server_disk_$$.txt"                    # Name TMP Working file
 
-                 # Cannot Get Info under RedHat/CentOS 3 and 4 - Unsuported
                  SOSNAME=$(sadm_get_osname) ; SOSVER=$(sadm_get_osmajorversion)
-                 $SADM_FDISK  -l | grep -i '^Disk /dev' | awk -F, '{print $1}' >$STMP
+                 #$SADM_FDISK  -l | grep -i '^Disk /dev' | awk -F, '{print $1}' >$STMP
+                 $LSBLK -dn -o NAME,SIZE | grep -vi 'zram'  >$STMP      # disk name, size, noheading
 
                  while read xline                                       # Read Each disks line
                     do
                     if [ "$index" -ne 0 ]                               # Don't add , for 1st Disk
                         then output_line="${output_line},"              # For others disks add ","
                     fi
-                    # Get the Disk Name
-                    dname=$(echo $xline| awk '{ print $2 }'| awk -F/ '{ print $3 }'| tr -d ':')
+                    ## Get the Disk Name & remove leading and trailing spaces
+                    dname=$(echo $xline | awk '{ print $1 }' | awk '{$1=$1;print}')
 
                     # Get Disk Size
-                    dsize=$(echo $xline | awk '{ print $3 }' | awk '{print substr($0,1,length-2)}')
+                    dsize=$(echo $xline | awk '{ print $2 }' | awk '{$1=$1;print}')
+#
+                    ## Get Size Unit (GB,MB,TB)
+                    #disk_unit=$(echo $xline | awk '{ print $3 }' | awk '{print substr($0,length-1,2)}')
+                    #disk_unit=$(sadm_toupper $disk_unit)                # Make sure is in Uppercase
+#
+                    ## Convert Disk Size in MB if needed
+                    #if [ "$disk_unit" = "GB" ]                          # If GB Unit
+                    #   then dsize=$(echo "($dsize * 1024) / 1" | $SADM_BC)  # Convert GB into MB
+                    #fi
+                    #if [ "$disk_unit" = "MB" ]                          # if MB Unit
+                    #   then dsize=$(echo "$dsize * 1"| $SADM_BC)        # If MB Get Rid of Decimal
+                    #fi
+                    #if [ "$disk_unit" = "TB" ]
+                    #   then dsize=$(echo "(($dsize*1024)*1024)/1"| $SADM_BC) # Convert GB into MB
+                    #fi
 
-                    # Get Size Unit (GB,MB,TB)
-                    disk_unit=$(echo $xline | awk '{ print $3 }' | awk '{print substr($0,length-1,2)}')
-                    disk_unit=$(sadm_toupper $disk_unit)                # Make sure is in Uppercase
-
-                    # Convert Disk Size in MB if needed
-                    if [ "$disk_unit" = "GB" ]                          # If GB Unit
-                       then dsize=$(echo "($dsize * 1024) / 1" | $SADM_BC)  # Convert GB into MB
-                    fi
-                    if [ "$disk_unit" = "MB" ]                          # if MB Unit
-                       then dsize=$(echo "$dsize * 1"| $SADM_BC)        # If MB Get Rid of Decimal
-                    fi
-                    if [ "$disk_unit" = "TB" ]
-                       then dsize=$(echo "(($dsize*1024)*1024)/1"| $SADM_BC) # Convert GB into MB
-                    fi
-
-                    output_line="${output_line}${dname}|${dsize}"       # Combine Disk Name & Size
+                    output_line="${output_line}${dname} ${dsize}"       # Combine Disk Name & Size
+                    #output_line="${output_line}${xline}"                # Combine Disk Name & Size
                     ((index++))                                         # Increment Index by 1
                     done < $STMP
                  rm -f $STMP> /dev/null 2>&1                            # Remove Temp File
@@ -2442,6 +2448,30 @@ sadm_server_vg() {
 }
 
 
+
+#===================================================================================================
+#                  Run the script received as parameter (Return 0=Success 1= Error)
+#===================================================================================================
+sadm_exec_script()
+{
+    RC=0                                                                # Set Error Flag at OFF
+    SCRIPT="$*"                                                         # Gather all arguments
+    SCMD="${SADM_BIN_DIR}/${SCRIPT}"                                    # Script full path name
+    FLOG=$(echo $SCRIPT | awk -F\. '{print $1}')                        # Log name without extension
+    SLOG="${SADM_LOG_DIR}/${SADM_HOSTNAME}_${FLOG}.log"                 # Log Name full path
+    if [ ! -x $SCMD ]                                                   # Script not executable
+        then sadm_write_err "[ ERROR ] Script $SCMD not executable or doesn't exist."
+             RC=1                                                       # Raise Error Flag 
+        else sadm_write_log "Running $SCMD ..."                         # Show Running Script Name
+             $SCMD >/dev/null 2>&1                                      # Run the Script
+             if [ $? -ne 0 ]                                            # If Error was encounter
+                then sadm_write_err "[ WARNING ] Encounter while running $SCRIPT"   
+                     sadm_write_err "For detail consult the log ($SLOG)" # Log for more detail
+                else sadm_write_log "[ SUCCESS ] Running $SCMD"         # Advise user it's OK
+             fi
+    fi    
+    return $RC
+}
 
 
 
@@ -2921,13 +2951,16 @@ sadm_get_alert_group_type()
              SADM_ALERT_GROUP_TYPE=""
              RC=1
         else RC=0
-             if [[ $SADM_DEBUG -gt 4 ]] 
-                then sadm_write_log "Group Type of '$AGROUP' is '$SADM_ALERT_GROUP_TYPE'." 
-             fi 
+             if [[ "$SADM_ALERT_GROUP_TYPE" != "M" ]] && [[ "$SADM_ALERT_GROUP_TYPE" != "S" ]] && 
+                [[ "$SADM_ALERT_GROUP_TYPE" != "T" ]] && [[ "$SADM_ALERT_GROUP_TYPE" != "N" ]] 
+                then if [[ "$SADM_QUIET" == "N" ]] 
+                        then sadm_write_log "Invalid Alert Group Type '$SADM_ALERT_GROUP_TYPE'."
+                     fi
+                     RC=6                                               # Return Error 6 to caller
+             fi
     fi 
     return $RC
 }
-
 
 
 
@@ -2972,7 +3005,7 @@ sadm_get_group_member()
 
 
 #"""
-# setup_alert_group_data() 
+# sadm_get_alert_group_data() 
 #
 # - Validate the alert group name in global variable '$SADM_ALERT_GROUP'.
 # - Set the alert group type Global Variable 'SADM_ALERT_GROUP_TYPE' (M,N,T,S).
@@ -2986,7 +3019,7 @@ sadm_get_group_member()
 #
 #"""
 # --------------------------------------------------------------------------------------------------
-setup_alert_group_data()
+sadm_get_alert_group_data()
 {
 
     # Validate Alert Group Name and Determine group type
@@ -3126,7 +3159,7 @@ sadm_start() {
     #   - Member name and value are separated by a ':'.
     #   - Example of items in the array : 'robin:robin@batcave.com batman:batman@batcave.com' 
     # If error detected during this validation, the user is advise and script abort and exit 1.
-    setup_alert_group_data "$SADM_ALERT_GROUP"                          # Gather info of alert Group
+    sadm_get_alert_group_data "$SADM_ALERT_GROUP"                          # Gather info of alert Group
 
     sadm_write_log_header                                               # Go write log header
     
@@ -3478,34 +3511,357 @@ sadm_stop() {
 
 
 
-# --------------------------------------------------------------------------------------------------
-# sadm_send_ntfy() 
+
+#"""" 
+#   sadm_send2ntfy() 
 #
-# Send the message to the topic received.
+#   Send the message to the ntfy topic received.
 # 
 # Args:            
 #     $1 ntfy topic (str) : Message will be send to this topic.
 #     $2 ntfy_url (str)   : URL for ntfy
 #     $3 ntfy_msg (str)   : Notification to send 
+#     $4 attachment (str) : Attachement files (Separated by comma)
+#
+# Returns:
+#     Return Code (Int)   : 0 Successfully sent the message
+#                           1 Error while sending the email (Parameters may be wrong)
+#sadm_ntfy2group "SADM_NTFY_TOPIC" "$ws"   "$SADM_NTFY_URL" # Send Notification
+#""""
+# --------------------------------------------------------------------------------------------------
+sadm_ntfy2group() {
+
+    # Validate number of arguments 
+    if [[ $# -lt 1 ]] || [[ $# -gt 4 ]] 
+        then sadm_write_err "[ ERROR ] ${FUNCNAME[0]} receive incorrect number of elements ($#)."
+             sadm_write_err "          Should have receive 3 or 4 arguments, we received $#."
+             sadm_write_err "          Arguments received : '$*'"
+             return 1 
+    fi 
+
+
+    ntfy_topic="$1"                                                     # ntfy Topic (AlertGroup)
+    ntfy_mess="$2"                                                      # Save notification
+    if [[ $# -eq 3 ]] ;then ntfy_attachments="$3" ;else ntfy_attachments="" ;fi # Attachment files
+    ntfy_url="$SADM_NTFY_URL"                                           # URL from sadmin.cfg
+
+
+    # Calling 'sadm_get_alert_group_data()' does :  
+    #   - Validate if the topic exist in the alert group file '$SADMIN/cfg/alert_group.json'.
+    #   - Set Global Variables: 'SADM_ALERT_GROUP_TYPE', to the one specified in alert group file.
+    #   - Set the member of the topic in array ${SADM_ALERT_GROUP_MEMBERS[@]}.
+    #   - If errors occurs during this process, user is advise and notification can't be send.    
+    sadm_get_group_member "$ntfy_topic"                                
+    if [[ $? -ne 0 ]] 
+        then sadm_write_err "[ ERROR ] Couldn't get topic '$email_group' members." 
+             return 1 
+    fi
+
+
+    # Notify Alert Group type should 'N' nothing else, if not advise user & return error to caller.
+    if [[ "$SADM_ALERT_GROUP_TYPE" != 'N' ]]                            # If group type is not ntfy
+        then msg="AlertGroupType of '$ntfy_topic' group should be 'N' not '$SADM_ALERT_GROUP_TYPE'."
+             sadm_write_err "[ ERROR ] $msg"
+             return 1 
+    fi
+
+
+    # Check in member array is empty, then don't have any member to advise.
+    if [[ "${#SADM_ALERT_GROUP_MEMBERS[@]}" -eq 0 ]]
+        then msg="Alert Group '$ntfy_topic' have no members, no notification sent."
+             sadm_write_err "[ ERROR ] $msg"
+             return 1 
+    fi
+
+    CMD="$SADM_CURL -d "$ntfy_mess" ${ntfy_url}/${ntfy_topic}"          # Command use to ntfy send
+    eval "$CMD" >>$SADM_LOG 2>&1                                        # Execute command ntfy 
+    RC=$?                                                               # Save Return Code
+    if [ $? -ne 0 ]                                                     # Problem Mounting NFS Dir.
+        then ERRMSG="[ ERROR ] Doing $CMD"                              # Show command that failed.
+             if [[ "$SADM_QUIET" == "N" ]]                              # Don't want to be quiet
+                then sadm_write_err "$ERRMSG"                           # Show command that failed.
+             fi 
+             return $RC
+    fi 
+    return $RC
+} 
+
+
+
+
+
+
+#"""" 
+#   sadm_send2slack() 
+#
+#   Send the message to the Alert Group (Channel) Receive 
+# 
+# Args:            
+#     $1 alert group name (str) : Message will be send to channel.
+#     $2 slack_url (str)        : URL for contacting Slack Server
+#     $3 slack message (str)    : Message to send
 #
 # Returns:
 #     Return Code (Int)   : 0 Successfully sent the message
 #                           1 Error while sending the email (Parameters may be wrong)
 #
+#""""
 # --------------------------------------------------------------------------------------------------
-sadm_send_ntfy() {
+sadm_send2slack()
+{
+    # Validate number of arguments 
+    if [[ $# -lt 1 ]] || [[ $# -gt 3 ]] 
+        then sadm_write_err "[ ERROR ] ${FUNCNAME[0]} receive incorrect number of element ($#)."
+             sadm_write_err "          Arguments received : $*"
+             return 1 
+    fi 
 
-    ntfy_topic="$1" 
-    ntfy_mess="$2" 
-    ntfy_url="$3"
-    $SADM_CURL -d "$ntfy_msg" ${SADM_NTFY_URL}/${$SADM_NTFY_TOPIC}
+    slack_channel="$1"                                                  # Email Group to send email
+    slack_msg="$2"                                                      # slack_msg fileName
+    if [[ $# -eq 3 ]] ;then slack_attachments="$3" ;else slack_attachments="" ;fi # Attachment files
 
 
+    # Calling 'sadm_get_alert_group_data()' does :  
+    #   - Validate if the alert group exist in the alert group file '$SADMIN/cfg/alert_group.json'.
+    #   - Set Global Variables: 'SADM_ALERT_GROUP_TYPE', to the one specified in alert group file.
+    #   - Set the member of the group in array ${SADM_ALERT_GROUP_MEMBERS[@]}.
+    #   - If errors occurs during this process, user is advise and notification can't be send.
+    sadm_get_alert_group_data "$slack_channel"                          # Get slack channel info 
+    if [[ $? -ne 0 ]]                                                   # If Error getting info
+        then sadm_write_err "[ ERROR ] Gathering info about channel '$slack_channel'"
+             sadm_write_err "          Notification cannot be send."
+             return 1 
+    fi
 
+
+    # Notify Alert Group type should 'S' nothing else, if not advise user & return error to caller.
+    if [[ "$SADM_ALERT_GROUP_TYPE" != 'S' ]]                            # If group type is not ntfy
+        then msg="AlertGroupType of '$slack_channel' group should be 'S' not '$SADM_ALERT_GROUP_TYPE'."
+             sadm_write_err "[ ERROR ] $msg"
+             return 1 
+    fi
+
+
+    # Check in member array is empty, then don't have any member to advise.
+    if [[ "${#SADM_ALERT_GROUP_MEMBERS[@]}" -eq 0 ]]
+        then msg="Alert Group '$slack_channel' have no members, no notification sent."
+             sadm_write_err "[ ERROR ] $msg"
+             return 1 
+    fi
+
+
+    # Add attachement (if any) at the end of the notification.
+    if [ "$slack_attachments" != "" ]                                   # If Attachment Specified
+        then logtail=`tail -20 ${slack_attachments}`                    # Attach file last 20 line
+             slack_msg="${slack_msg}\n\n*---Attachment---*\n${logtail}" # Add them To Notification
+    fi
+    
+    slack_error=0 
+    for MEMBER in "${SADM_ALERT_GROUP_MEMBERS[@]}"
+        do    
+        wname=$( echo $MEMBER | awk -F: '{print $1}')                   # URL Name reference
+        wvalue=$(echo $MEMBER | awk -F: '{print $2}')                   # URL 
+        sadm_write_log "Member name is '$MEMBER'."
+
+        s_text="$slack_msg"                                                 # Set Final Alert Text
+        escaped_msg=$(echo "${s_text}" |sed 's/\"/\\"/g' |sed "s/'/\'/g" |sed 's/`/\`/g')
+        s_text="\"text\": \"${escaped_msg}\""                               # Set Final Text Message
+        s_icon="warning"                                                    # Message Slack Icon
+        s_md="\"mrkdwn\": true,"                                            # s_md format to true
+        json="{\"channel\": \"${slack_channel}\", \"icon_emoji\": \":${s_icon}:\", ${s_md} ${s_text}}"
+        if [ "$SADM_DEBUG" -gt 4 ] 
+            then sadm_write_log "$SADM_CURL -s -d \"payload=$json\" ${slack_url}"
+        fi
+        SRC=`$SADM_CURL -s -d "payload=$json" $slack_url`                   # Send Slack Message
+        if [ "$SADM_DEBUG" -gt 4 ] ; then sadm_write_log "Status after send to Slack is ${SRC}" ;fi
+        if [[ "$SRC" == "ok" ]]                                             # If Sent Successfully
+            then sent_status=0                                              # Set Return code to 0
+                 wstatus="[ OK ] Slack message sent with success to $agroup ($SRC)" 
+                 sadm_write_log "${wstatus}"                                # Advise User
+            else wstatus="[ ERROR ] Sending Slack message to $agroup ($SRC)"
+                 sadm_write_log "${wstatus}"                                # Advise User
+                 sent_status=1                                              # When Error Return Code 1
+                 ((slack_error++))
+        fi 
+
+        done
+    return $slack_error
 }
 
 
 
+
+
+#"""
+# sadm_sms2group (sms_alert_group, sms_msg)
+#
+# Return the member(s) of the alert group received in global array "${SADM_ALERT_GROUP_MEMBERS[@]}".
+# Each member information is presented by the 'name:value' separated by a ':'.
+# Example,  "john_doe": "5147577706", "app_support": "5147570068"
+# 
+# Args:            
+#     $1 sms_group (str)    : Name of the alert group to get the member(s) information.
+#     $2 sms_msg (str)      : Contain the message we want to send.
+#
+# Returns:
+#     Return Code (Int) : 0 : OK    Global array name "SADM_ALERT_GROUP_MEMBERS" contains member data.
+#                         1 : ERROR could not get the group member(s)
+#                                       - Could be the name of the alert group is invalid
+#                                       - The alert group name have no member.
+#
+# Example : 
+#   Excerpt of $SADMIN/cfg/alert_group.json :
+#
+#    "sms": {
+#        "type": "t",
+#        "desc": "Texto SMS Message",
+#        "member": [
+#            {
+#                "john_doe": "5147577706",
+#                "app_support": "5147570068"
+#            }
+#        ]
+#    },
+#
+#"""
+# --------------------------------------------------------------------------------------------------
+sadm_sms2group()
+{
+    if [[ $# -lt 1 ]] || [[ $# -gt 2 ]]                                 # Validate nb. of arguments
+        then sadm_write_err "[ ERROR ] ${FUNCNAME[0]} receive incorrect number of element ($#)."
+             sadm_write_err "          Arguments received : $*"
+             return 1 
+    fi 
+    sms_group="$1"                                                      # SMS Group to send texto
+    sms_msg="$2"                                                        # SMS Message 
+
+
+    # Calling 'sadm_get_alert_group_data()' does :  
+    #   - Validate if the alert group exist in the alert group file '$SADMIN/cfg/alert_group.json'.
+    #   - Set Global Variables: 'SADM_ALERT_GROUP_TYPE', to the one specified in alert group file.
+    #   - Set the member of the group in array ${SADM_ALERT_GROUP_MEMBERS[@]}.
+    #   - If errors occurs during this process, user is advise and notification can't be send.
+    sadm_get_alert_group_data "$sms_group"                              # Get SMS/Texto info 
+    if [[ $? -ne 0 ]]                                                   # If Error getting info
+        then sadm_write_err "[ ERROR ] Gathering info about sms group '$sms_group'"
+             sadm_write_err "          SMS Notification cannot be send."
+             return 1 
+    fi
+
+    # Notify Alert Group type should 'S' nothing else, if not advise user & return error to caller.
+    if [[ "$SADM_ALERT_GROUP_TYPE" != 'T' ]]                            # If group type is not 'T'
+        then msg="The type of the alert group '$sms_group' group, should be 'T' not '$SADM_ALERT_GROUP_TYPE'."
+             sadm_write_err "[ ERROR ] $msg"
+             sadm_write_err "          You should check the json file '$SADM_ALERT_GROUP_FILE'"
+             return 1 
+    fi
+
+    # Check in member array is empty, then don't have any member to advise.
+    if [[ "${#SADM_ALERT_GROUP_MEMBERS[@]}" -eq 0 ]]
+        then msg="Alert Group '$sms_group' have no members, no notification sent."
+             sadm_write_err "[ ERROR ] $msg"
+             return 1 
+    fi
+
+
+    sadm_write_log "Info about the group '$sms_group' : '$sms_name'."      
+    for MEMBER in "${SADM_ALERT_GROUP_MEMBERS[@]}"                      # Loop every sms no in array
+        do    
+        if [ "$SADM_DEBUG" -gt 4 ] ;then printf "\nTreating $sms_group group, member '$MEMBER'" ;fi 
+        sms_name=$( echo $MEMBER | awk -F: '{print $1}')                # SMS reference Name
+        sms_phone=$(echo $MEMBER | awk -F: '{print $2}')                # Telephone Nb. of user
+        sadm_write_log "Processing '$sms_name'."                        # For debug
+        T_URL=$SADM_TEXTBELT_URL                                        # Text Belt URL
+        T_KEY=$SADM_TEXTBELT_KEY                                        # Text Belt User Key
+        reponse=`${SADM_CURL} -s -X POST $T_URL -d phone=$sms_phone -d "message=$sms_msg" -d key=$T_KEY`
+        echo "$reponse" | grep -i "\"success\":true," >/dev/null 2>&1   # Success Response ?
+        RC=$?                                                           # Save Error Number
+        if [[ $RC -eq 0 ]]                                              # Texto successfully sent
+            then wstatus="[ OK ] SMS message sent to group $agroup, '$sms_phone'." 
+            else wstatus="[ ERROR #$RC ] Sending SMS message to '$sms_name', 'sms_group', '$sms_phone'"
+                 sadm_write_log "$wstatus"                              # Advise USer
+                 sadm_write_log "$reponse"                              # Error msg from Textbelt
+                 ((RC++))                                               # Increase Return Code
+        fi
+        done
+
+    return $RC
+}
+
+
+
+
+#"""
+# sadm_email2group (email_group, email_subject, email_body_file, email_attachment(s))
+#
+# Return the member(s) of the alert group received in Global array "${SADM_ALERT_GROUP_MEMBERS[@]}".
+# Each member information is presented by the name and the value separated by a ':'.
+# Example, 'batman:batman@batcave.com'
+# 
+# Args:            
+#     $1 AGROUP (str)   : Name of the alert group to get the member(s) information.
+#
+# Returns:
+#     Return Code (Int) : 0 : Global array name "SADM_ALERT_GROUP_MEMBERS" contains member data.
+#                         1 : Error could not get the group member(s)
+#                                 - Could be the name of the alert group is invalid
+#                                 - The alert group name have no member.
+#"""
+# --------------------------------------------------------------------------------------------------
+sadm_email2group()
+{
+    # Validate number of arguments 
+    if [[ $# -lt 1 ]] || [[ $# -gt 4 ]] 
+        then sadm_write_err "[ ERROR ] ${FUNCNAME[0]} receive incorrect number of element ($#)."
+             sadm_write_err "          Arguments received : $*"
+             return 1 
+    fi 
+
+    email_group="$1"                                                    # Email Group to send email
+    email_subject="$2"                                                  # Subject of email
+    email_body="$3"                                                     # Body fileName
+    if [[ $# -eq 4 ]] ;then email_attachments="$4" ;else email_attachments="" ;fi # Attachment files
+
+                                                
+    # Calling 'sadm_get_alert_group_data()' does :  
+    #   - Validate if the alert group exist in the alert group file '$SADMIN/cfg/alert_group.json'.
+    #   - Set Global Variables: 'SADM_ALERT_GROUP_TYPE', to the one specified in alert group file.
+    #   - Set the member of the group in array ${SADM_ALERT_GROUP_MEMBERS[@]}.
+    #   - If errors occurs during this process, user is advise and notification can't be send.
+    sadm_get_alert_group_data "$email_group"                            # Get slack channel info                              
+    if [[ $? -ne 0 ]] ; then sadm_write_err "Couldn't get alert group '$email_group' members." ;return 1 ;fi
+
+
+    # Notify Alert Group type should 'S' nothing else, if not advise user & return error to caller.
+    if [[ "$SADM_ALERT_GROUP_TYPE" != 'M' ]]                            # If group type is not Mail
+        then msg="AlertGroupType of '$email_group' group should be 'M' not '$SADM_ALERT_GROUP_TYPE'."
+             sadm_write_err "[ ERROR ] $msg"
+             return 1 
+    fi
+
+
+    # Check in member array is empty, then don't have any member to advise.
+    if [[ "${#SADM_ALERT_GROUP_MEMBERS[@]}" -eq 0 ]]
+        then msg="Alert Group '$email_group' have no members, no email sent."
+             sadm_write_err "[ ERROR ] $msg"
+             return 1 
+    fi
+
+
+    email_error=0 
+    for MEMBER in "${SADM_ALERT_GROUP_MEMBERS[@]}"
+       do    
+       wname=$( echo $MEMBER | awk -F: '{print $1}')
+       wvalue=$(echo $MEMBER | awk -F: '{print $2}')
+       sadm_write_log "Member name is '$MEMBER'."
+       sadm_sendmail "$wvalue" "$email_subject" "$email_body" "$email_attachments"
+       if [[ $? -ne 0 ]] 
+          then  ((email_error++))
+                sadm_write_err "Couldn't get alert group member '$MEMBER'." 
+                continue
+       fi 
+       done
+}
 
 
 
@@ -3630,7 +3986,6 @@ sadm_sendmail() {
 # --------------------------------------------------------------------------------------------------
 sadm_lock_system()
 {    
-    ERROR_COUNT=0                                                       # Default Error Count
     if [ $# -lt 1 ] || [ $# -gt 2 ] 
         then sadm_write_err "[ ERROR ] Function '$FUNCNAME' invalid number of argument(s)."
              sadm_write_err "Should be 1 or 2 but we received $# : $* " # Show what received
