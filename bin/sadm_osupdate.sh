@@ -452,15 +452,13 @@ update_flatpak()
     FLATPAK_PATH=$(sadm_get_command_path "flatpak" >/dev/null)          # Get full path of flatpak
     if [ $? -ne 0 ]                                                     # If not found
        then sadm_write_log "[ INFO ] Flatpak not installed on the system."
-            return 0
-       else sadm_write_log "[ OK ] Flatpak is installed on the system."
+            return 1
     fi 
 
     # If 'SADM_OSUPDATE_FLATPAK' is set to 'N' in $SADMIN/cfg/sadmin.cfg 
     if [[ "$SADM_OSUPDATE_FLATPAK" == "N" ]] 
-       then sadm_write_log "[ OK ] You opted to not update any flatpak packages."
+       then sadm_write_log "[ OK ] You opted to not update flatpak packages 'SADM_OSUPDATE_FLATPAK=N'."
             return 0 
-       else sadm_write_log "[ OK ] You opted to update flatpak packages ('SADM_OSUPDATE_FLATPAK'='Y')."
     fi
 
     
