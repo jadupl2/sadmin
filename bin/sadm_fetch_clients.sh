@@ -124,6 +124,7 @@
 #@2026_10_01 server V3.65.05 Replace variable 'SADM_ALERT_REPEAT' in sadmin.cfg, by 'SADM_ALERT_TTL'.
 #@2026_11_02 server V3.65.06 Fix problem false alert when system wasn't really down.
 #@2026_11_06 server V3.65.07 The 'mysql' command will be depreciated soon, changed to 'mariadb'.
+#@2026_11_06 server V3.65.08 The Alerting system was restructured and some func. move to std library.
 #
 # ---CHANGE LOG---
 # GROUPS are :
@@ -169,7 +170,7 @@ export SADM_EXIT_CODE=0                                    # Pgm. Default Exit C
 export SADM_PN=$(basename "$0")                            # Script name(with extension)
 export SADM_INST="${SADM_PN%.*}"                           # Script name(without extension)
 
-export SADM_VER='3.65.07'                                  # Script version number
+export SADM_VER='3.65.08'                                  # Script version number
 export SADM_DESC="Collect scripts results & SysMon status from all systems and send alert if needed." 
 export SADM_ROOT_ONLY="Y"                                  # Pgm. run only by root ? [Y] or [N]
 export SADM_SERVER_ONLY="Y"                                # Pgm. run only on SADMIN server? [Y]/[N]
@@ -1851,7 +1852,6 @@ check_all_rch()
         do
        ((linecount++))                                                  # rch Line read counter
 
-        # Important to have the good number of fields $RCH_FIElD on each line.
         # Validate number of fields on the rch line, important to have $RCH_FIElD fields on line.
         NBFIELD=$(echo $line | awk '{print NF}')                        # How many field on the line
         if [[ $SADM_DEBUG -gt 5 ]] ; then sadm_write_log "Processing Line: ${line} ($NBFIELD)" ;fi       
@@ -1877,7 +1877,7 @@ check_all_rch()
         elapse=` echo $line   | awk '{ print $6 }' `                    # Get Script Elapse time 
         escript=`echo $line   | awk '{ print $7 }'`                     # Script Name 
         egname=` echo $line   | awk '{ print $8 }'`                     # Alert Group Name
-        egtype=` echo $line   | awk '{ print $9 }'`                     # Alert Group Type [0,1,2,3]
+        egtype=` echo $line   | awk '{ print $9 }'`                     # Alert Type [0,1,2,3]
         ecode=`  echo $line   | awk '{ print $10 }'`                    # Return Code (0,1)
         start_time="${sdate} ${stime}"                                  # Start Date & Time
         epoch_start=$(sadm_date_to_epoch "$start_time")                 # Start Time to Epoch Time
@@ -1905,9 +1905,9 @@ check_all_rch()
         fi 
 
 
-        # The RCH line information is now qualified to send an alert.
+        # At this point, the RCH line information is now qualified to send an alert.
         # Status Code is the last field at the end of rch line ($ecode: 0=Success,1=Error,2=Running)
-        # Event Group Type  ($egtype: 0=No Alert, 1=Alert On Error, 2=Alert On Success,  3=Always)
+        # Alert Type  ($egtype: 0=No Alert, 1=Alert On Error, 2=Alert On Success,  3=Always)
 
         if [[ $egtype -eq 0 ]]                                          # No Alert at all
             then #sadm_write_log "      - No alert requested by $escript (Code 0)" 
@@ -1934,7 +1934,7 @@ check_all_rch()
 
 
         # Prepare 'subject', 'body' and status 
-        # ($ecode)  Script result code (0=Success, 1=Error)
+        # ($ecode)  Script result code (0=Success, 1=Error 2=Running)
         # ($egtype) 0=No Alert, 1=Alert On Error, 2=Alert On Success, 3=Always 
         case $ecode in                                                  # Script cur. status 0,1,2
             0)  esub="Success of '$escript' on '$ehost'."               # Script Success Alert Subj.
@@ -1991,7 +1991,7 @@ check_all_rch()
         fi
 
 
-
+        # ($egtype) 0=No Alert, 1=Alert On Error, 2=Alert On Success, 3=Always 
         case $egtype in                                        # 0=NoAlert 1=OnError 2=OnOK 3=Always      
             0)  pline+="type ${egtype} (No Alert) for $escript: "
                 ;;
@@ -2190,6 +2190,11 @@ update_server_uptime()
 
 
 
+
+
+
+
+
 # --------------------------------------------------------------------------------------------------
 # Send an Alert with information receive as parameters.
 #
@@ -2228,19 +2233,18 @@ update_server_uptime()
 #       3 = Alert older than 24 hrs.
 #       4 = Group name '$egname' not found in alert_group.cfg
 #       5 = Invalid or missing attachment,
-#       6 = Invalid Group Type associated with the group name ("M","S","N","T","C")
+#       6 = Invalid Group Type associated with the group name ("M","S","N","T")
 #        
 # --------------------------------------------------------------------------------------------------
 #
 sadm_send_alert() 
 {
-    if [ $# -ne 1 ]                                                     # Should receive one param.
+    if [ $# -ne 1 ]                                                 # Should receive one param.
         then sadm_write_err "Invalid number of argument received by function ${FUNCNAME}."
-             sadm_write_err "Should be 1 we received $# : $* "          # Show what received
-             return 1                                                   # Return Error to caller
+             sadm_write_err "Should be 1 we received $# : $* "      # Show what received
+             return 1                                               # Return Error to caller
     fi
-
-    aline="$1"                                                          # Alert Line received
+    aline="$1"                                                      # Save Alert Line received
 
     # Split the alert line received into fields.    
     atype=$(echo $aline |cut -d';' -f1 |tr "[:lower:]" "[:upper:]") # [S]cript,[E]rr,[W]arn,[I]nfo
@@ -2262,121 +2266,72 @@ sadm_send_alert()
     age_in_seconds=$((current_epoch - start_epoch))                 # Age of Alert in Seconds.
     aelapse=$(sadm_elapse "$current_date" "$start_date_time")       # Diff. between two dates HH:MM:SS
 
-        #epoch_elapse=$(( epoch_current - epoch_start ))         # Event Elapse time in Seconds
-
-
-    if [[ $SADM_DEBUG -gt 3 ]] 
-        then sadm_write_log "" 
-             sadm_write_log "\nIn sadm_send_alert(), Receive parameters : \n"
-             sadm_write_log "01- [S]cript, [E]rror, [W]arning, [I]nfo                      : $atype"
-             sadm_write_log "02- Event/Start date and time (Format YYYY.MM.DD HH:MM:SS)    : $start_date_time"
-             sadm_write_log "03- System Hostname where the alert came from                 : $aserver"
-             sadm_write_log "04- Script name for 'rch' and 'SysMon' for 'rpt'              : $ascript"
-             sadm_write_log "05- Alert group name that will receive the notification       : $agroup"
-             sadm_write_log "06- Subject/Short message                                     : $asubject"
-             sadm_write_log "07- File name containing the email body or Message string     : $amessage"
-             sadm_write_log "08- Full Path Name of attachment(s), command delimited        : $aattach"
-             sadm_write_log "09- Script Alert Grp 0=NoAlert,1=OnError,2=OnSuccess,3=Always : $agtype"
-             sadm_write_log "10- Script End Date/Time or 0 (Format YYYY.MM.DD HH:MM:SS)    : $aetime"
-             sadm_write_log "11- Script return Code (0=Success, 1=Error)                   : $arc"
-             sadm_write_log "Alert Epoch time                                              : $start_epoch"
-             sadm_write_log "Alert age in seconds                                          : $age_in_seconds"
-             sadm_write_log "Alert age formatted HH:MM:SS                                  : $aelapse"
-    fi 
-
-
-    # If Alert/Event is older than $SADM_ALERT_TTL Hrs (86400 seconds) skip it.
+    # If Alert/Event is older than $SADM_ALERT_TTL in sadmin.cfg Hrs (86400 seconds) skip it.
     if [[ $age_in_seconds -ge $SADM_ALERT_TTL ]] ; then return 3 ; fi 
 
-
-    # Validate & Set Final Alert Group Name
-    # Check if the Alert group received is define the alert group file ($SADMIN/cfg/alert_group.cfg)
-    # If Alert group received is 'default', replace it with group name specified in alert_group.cfg
-    # Example, if the alert group name is 'default' and the line in alert_group.cfg is 
-    # 'default  m  mail_sysadmin' , the alert group use will be 'mail_sysadmin'.
-    if [[ "$agroup" == "default" ]]                                     # if Group name is 'default'
-       then galias=$(grep -i "^default " $SADM_ALERT_FILE | head -1 | awk '{ print $3 }')
-            agroup=`echo $galias | awk '{$1=$1;print}'`                 # Del Leading/Trailing Space
-       else grep -i "^$agroup " $SADM_ALERT_FILE >/dev/null 2>&1        # Search GroupName GroupFile
-            if [[ $? -ne 0 ]] ; then return 4 ; fi                      # Group Missing in GrpFile
+    if [[ $SADM_DEBUG -gt 3 ]] ; then
+        sadm_write_log "" 
+        sadm_write_log "\nIn sadm_send_alert(), Receive parameters : \n"
+        sadm_write_log "01- [S]cript, [E]rror, [W]arning, [I]nfo                      : $atype"
+        sadm_write_log "02- Event/Start date and time (Format YYYY.MM.DD HH:MM:SS)    : $start_date_time"
+        sadm_write_log "03- System Hostname where the alert came from                 : $aserver"
+        sadm_write_log "04- Script name for 'rch' and 'SysMon' for 'rpt'              : $ascript"
+        sadm_write_log "05- Alert group name that will receive the notification       : $agroup"
+        sadm_write_log "06- Subject/Short message                                     : $asubject"
+        sadm_write_log "07- File name containing the email body or Message string     : $amessage"
+        sadm_write_log "08- Full Path Name of attachment(s), command delimited        : $aattach"
+        sadm_write_log "09- Script Alert Grp 0=NoAlert,1=OnError,2=OnSuccess,3=Always : $agtype"
+        sadm_write_log "10- Script End Date/Time or 0 (Format YYYY.MM.DD HH:MM:SS)    : $aetime"
+        sadm_write_log "11- Script return Code (0=Success, 1=Error)                   : $arc"
+        sadm_write_log "Alert Epoch time                                              : $start_epoch"
+        sadm_write_log "Alert age in seconds                                          : $age_in_seconds"
+        sadm_write_log "Alert age formatted HH:MM:SS                                  : $aelapse"
     fi 
 
 
+    # Validate Alert Group and :    
+    #   - Set Global Alert Group Type '$SADM_ALERT_GROUP_TYPE' to : 
+    #        - 'M' Specify a Mail Group.
+    #        - 'S' Specify a Slack Group .
+    #        - 'T' Specify a SMS (Texto) Group. 
+    #        - 'N' Specify Notification group for ntfy
+    #   - Set Global Alert Group Member(s) in the array '$SADM_ALERT_GROUP_MEMBERS'.
+    #       - Member name and value are separated by a ':'.
+    #       - Example of items in the array : 'robin:robin@batcave.com batman:batman@batcave.com' 
+    # If error detected during this validation, the user is advise and script abort and exit 1.
+    sadm_get_alert_group_data "$SADM_ALERT_GROUP"                       # Gather info of alert Group
+
+
+    # Set mutt option '-a" ($opt_a) to send attachments
     # Verify if file attachment specified exist and prepare to send (-a attachfile -a attachfile) 
     # Mail with more than one attachment must have comma to separate them.
     opt_a=""                                                            # Clear attachment option 
     if [[ -n "$aattach" ]]                                              # Field empty ?
         then if [ $(expr index "$aattach" ,) -ne 0 ]                    # Comma=Multiple attachments
                 then for file in ${aattach//,/ }                        # Process all Attachments
-                        do                              # If attachment file exist and is not empty
+                        do                               
+                        # If attachment file exist and is not empty
                         if [[ -s "$file" ]] ; then opt_a+=" -a $file " ; else return 5 ; fi
                         done
-#                else if [[ -f "$aattach" ]] ; then opt_a=" -a $aattach " ; else return 5 ; fi
                 else if [[ -f "$aattach" ]] ; then opt_a=" -a $aattach " ; fi
              fi
     fi 
 
-    # Validate & Set Final alert type  - [M]ail,[S]lack,[T]exto,[C]ellular,[N]otify
-    # Validate & set 'agroup_type' variable in uppercase (indicate type of alert that will be using)
-    agroup_type=$(grep -i "^$agroup " $SADM_ALERT_FILE |awk '{print $2}') # [S/M/T/C/N] Group Type
-    agroup_type=$(echo "$agroup_type" | awk '{$1=$1;print}' | tr "[:lower:]" "[:upper:]") #Uppercase
-    if [[ "$agroup_type" != "M" ]] && [[ "$agroup_type" != "S" ]] && [[ "$agroup_type" != "N" ]] &&
-       [[ "$agroup_type" != "T" ]] && [[ "$agroup_type" != "C" ]] 
-       then return 6                                                    # Return Error 6 to caller
-    fi
 
-
-    # For debugging purpose, display values received and we will use in this function.
-    if [ $SADM_DEBUG -gt 3 ]                                            # Debug Info List what Recv.
-       then printf "\n\nFunction '${FUNCNAME}' parameters received :\n" # Print Function Name
-            sadm_write_log "In sadm_send_alert() Info pass to write_history : "
-            sadm_write_log "atype=$atype"                               # Show Alert Type
-            sadm_write_log "start_date_time=$start_date_time"           # Show Event Date 
-            sadm_write_log "start_date=$start_date"                     # Show Event Date 
-            sadm_write_log "start_time=$start_time"                     # Show Event Time
-            sadm_write_log "aserver=$aserver"                           # Show Server Name
-            sadm_write_log "ascript=$ascript"                           # Show Script Name
-            sadm_write_log "agroup=$agroup"                             # Show Alert Group
-            sadm_write_log "agroup_type='$agroup_type'"                 # Show Alert Type
-            sadm_write_log "asubject='$asubject'"                       # Show Alert Subject/Title
-            sadm_write_log "amessage='$amessage'"                       # Show Alert Message
-            sadm_write_log "aattachment='$aattach'"                     # Show Alert Attachment File
-            sadm_write_log "start_epoch='$start_epoch'"                 # Show Alert Epoch Time
-            sadm_write_log "current_epoch='$current_epoch'"             # Show current Epoch Time
-            sadm_write_log "alert_age_in_sec.='$age_in_seconds'"  # Formatted Alert ElapseTime 
-    fi
-
-#1790701208;W;saturne;SysMon;2026.09.29;13:00:08;mail_sysadmin;Filesystem / at 85% >= 85%;;3;0;0;0;0;
-
-    # Search for the same alert in the Alert History File.
-    # Verify if the search string '$asearch' is found in the history file
+    # Verify if the search '$search_key' is found in the history file
     # If it's a Sysmon Alert & age of alert is less than 86400 Sec. (1day) is was alereay sent.
-    # 1790357284;W;sherlock;SysMon;2026.09.25;13:28:04;mail_sysadmin;sherlock Filesystem /boot at 13% >= 10%;0;3;;;;0;
-    asearch=";$atype;$aserver;$ascript;$start_date;$agroup;$asubject;" # Search for Script
-        #sadm_write_log "grep '$asearch' $SADM_ALERT_HIST"                  # Search Alert History file
-    #grep '$asearch' $SADM_ALERT_HIST | sort | head -1
-    grep -q "$asearch" $SADM_ALERT_HIST | sort | head -1                                # Search Alert History file
-    if [[ $? -eq 0 ]]                                                   # Alert found in History
-       then #sadm_write_log "Search for '$asearch' found in '$SADM_ALERT_HIST'."
+    search_key=";$atype;$aserver;$ascript;$start_date;$agroup;$asubject;"  # Search for Script
+    grep -q "$search_key" $SADM_ALERT_HIST | sort | head -1             # Search Alert History file
+    if [[ $? -eq 0 ]]                                                   # Key Alert found in History
+       then #sadm_write_log "Search for '$search_key' found in '$SADM_ALERT_HIST'."
             if [[ "$SADM_ALERT_REPEAT" -eq 0 ]] ; then return 2 ; fi    # Want No alert repeat
             alert_found="Y"                                             # Alert already exist
-            #match_line=$(grep -i "$asearch" $SADM_ALERT_HIST |head -1)  # Get Line found in history
-       else #sadm_write_log "Search for '$asearch' not found in '$SADM_ALERT_HIST'."
-            alert_found="N"                                             # New Alert doesn't exist
+       else alert_found="N"                                             # New Alert doesn't exist
             match_line=""                                               # Hist. Line no math
     fi 
- 
-
-    # Construct Subject base on alert type
-    ws="Invalid Alert Type ($atype): ${aserver} ${start_date}"              # Invalid Alert type Message
-    if [[ "$atype" == "E" ]] ; then ws="SADM ERROR: ${asubject}"   ;fi # Error Alert Type
-    if [[ "$atype" == "W" ]] ; then ws="SADM WARNING: ${asubject}" ;fi # Warning Alert Type
-    if [[ "$atype" == "I" ]] ; then ws="SADM INFO: ${asubject}"    ;fi # Info Alert Type
-    if [[ "$atype" == "S" ]] ; then ws="SADM SCRIPT: ${asubject}"  ;fi # Script Alert Type
-    if [[ "$SADM_DEBUG" -gt 4 ]] ; then sadm_write_log "Alert Subject is : '$ws'." ; fi
 
 
-    # Alert Message Header (Default is "") 
+    # Alert Message Header and Footer
     mheader="Greeting,\n\nMessage sent on $(date)\n"
     if  [[ "$atype" == "S" ]]                                           # If a script = header Blank
         then mheader+="$SADM_PN v$SADM_VER $SADM_DESC\n"                # Script Header for script
@@ -2384,24 +2339,15 @@ sadm_send_alert()
              if [[ "$atype" == "W" ]] ;then mheader+="SADM System Monitor Warning on '$aserver'." ;fi 
              if [[ "$atype" == "I" ]] ;then mheader+="SADM System Monitor Info on '$aserver'."    ;fi  
         fi  
-
-    # Alert Message Footer (Default is "")
     mfooter="\nLive Long and Prosper !\n"
     
 
-    # OK let's build the body of the message, we will use it for email and slack.
-    # Begin creating the Body of the message (Header, Body and footer).
+    # Creating the Body of the message (Header, Body and footer).
     body=""
-    if [[ "$mheader"  != "" ]] ; then body+="$mheader"    ;fi       # Construct Body
-    if [[ "$amessage" != "" ]] ; then body+="\n$amessage" ;fi     # Construct Body
-    if [[ "$mfooter"  != "" ]] ; then body+="\n$mfooter"  ;fi     # Construct Body
-    #sadm_write_log "1body=$body" 
-
-    # For Script Alert, Add link to log and error log in the body of email 
-    # atype       = [S]cript [E]rr [W]arn [I]nfo  -  
-    # agroup_type = [M]ail,[S]lack,[T]exto,[C]ellular,[N]otify
-    if [[ "$atype" == "S" ]]                                            # If Script Alert, Not Texto
-       then SNAME=$(echo "$ascript" |awk '{ print $1 }')                # Del Leading/Trailing space
+    if [[ "$mheader"  != "" ]] ; then body+="$mheader"    ;fi           # Add header to Body
+    if [[ "$amessage" != "" ]] ; then body+="\n$amessage" ;fi           # Add message to Body
+    if [[ "$atype" == "S" ]] && [[ "$agroup_type" == "M" ]]             # Script Alert & Mail alert
+       then SNAME=$(echo "$ascript" | xargs)                            # Del Leading/Trailing space
             URL_VIEW_FILE='/view/log/sadm_view_file.php'                # Page to View Log Content 
             LOGFILE="${aserver}_${SNAME}.log"                           # Log Script Name
             LOGNAME="${SADM_WWW_DAT_DIR}/${aserver}/log/${LOGFILE}"     # Full Path to Script Log
@@ -2415,133 +2361,58 @@ sadm_send_alert()
                 else body+="\n\nView script full log  :\n$LOGURL"
             fi
     fi
+    if [[ "$mfooter"  != "" ]] ; then body+="\n$mfooter"  ;fi     # Construct Body
     
 
-    #sadm_write_log "\n\n--------READY TO EMAIL -----------\n2body=$body\n-------------------------" 
-    # SEND EMAIL ALERT 
-    # Examples of a default group line in $SADM_CFG_DIR/alert_group.cfg : 
-    #   - default        m  mail_sysadmin
-    #   - mail_sysadmin  m  sysadmin@acme.com
-    if [[ "$agroup_type" == "M" ]]                                      # Alert group type is [M]ail
-        then aemail=$(grep -i "^$agroup " $SADM_ALERT_FILE |awk '{ print $3 }') # Get Email Address
-             aemail=$(echo $aemail | awk '{$1=$1;print}')               # Del Leading/Trailing Space
-             BODY_FILE=$(mktemp "$SADMIN/tmp/${SADM_INST}4_XXX")        # Email body file
-             if [[ -f "$BODY_FILE"  ]] ; then rm -f "$BODY_FILE" ; fi   # Will Start with a new file
-             #if [[ "$mheader" != "" ]] ; then echo "\nmheader=$mheader" ; fi 
-             #if [[ "$body"    != "" ]] ; then echo "\nbody=$body" ; fi
-             #if [[ "$mfooter" != "" ]] ; then echo "\nmfooter=$mfooter" ; fi 
-             #if [[ "$mheader" != "" ]] ; then echo -e "\n$mheader" >> $BODY_FILE ; fi 
-             if [[ "$body"    != "" ]] ; then echo -e "\n$body"    >> $BODY_FILE ; fi
-             #if [[ "$mfooter" != "" ]] ; then echo -e "\n$mfooter" >> $BODY_FILE ; fi 
-    #sadm_write_log "\n\n---------AFTER INSERTING HEADER & FOOTER-----------------\n2body=$body\n------------------------" 
-    #sadm_write_log "\n-----cat of bodyfile\n$(cat $BODY_FILE)\n-----"
-    #nl $BODY_FILE
+    # Construct Subject base on alert type
+    ws="Invalid Alert Type ($atype): ${aserver} ${start_date}"          # Invalid Alert type Message
+    if [[ "$atype" == "E" ]] ; then ws="SADM ERROR: ${asubject}"   ;fi  # Error Alert Type
+    if [[ "$atype" == "W" ]] ; then ws="SADM WARNING: ${asubject}" ;fi  # Warning Alert Type
+    if [[ "$atype" == "I" ]] ; then ws="SADM INFO: ${asubject}"    ;fi  # Info Alert Type
+    if [[ "$atype" == "S" ]] ; then ws="SADM SCRIPT: ${asubject}"  ;fi  # Script Alert Type
+    if [[ "$SADM_DEBUG" -gt 4 ]] ; then sadm_write_log "Alert Subject is : '$ws'." ; fi
 
-             sadm_sendmail "$aemail" "$ws" "$BODY_FILE" "$aattach"      # Email,subject,bodyFile,att
+
+    # Send Notification/Message depending of the Alert Group Type :
+    # [M]ail, [S]lack, [T]exto, [C]ellular, [N]otify
+    case "$agroup_type" in
+
+        # Send email to alert group members
+        m|M) body_file=$(mktemp "$SADMIN/tmp/${SADM_INST}4_XXX")        # Email body temp file
+             if [[ -f "$body_file"  ]] ; then rm -f "$body_file" ; fi   # Start with new tmp file
+             if [[ "$body"    != "" ]] ; then echo -e "\n$body" >> $body_file ;fi
+             sadm_email2group "$agroup" "$ws" "$body_file" "$opt_a"     # Send email to group member
              if [[ $? -ne 0 ]] ;then sent_status=1 ;else sent_status=0 ;fi # Save sendmail RC code.
-    #cp $BODY_FILE /tmp/coco.log
-             if [[ -f "BODY_FILE" ]] ; then rm -f "$BODY_FILE" ; fi     # Del. Tmp Body Text File
-    fi 
+             if [[ -f "body_file" ]] ; then rm -f "$body_file" ; fi     # Del. Tmp Body Text File
+             ;;   
 
+        # Send notification to the ntfy 
+        n|N) body_file=$(mktemp "$SADMIN/tmp/${SADM_INST}4_XXX")        # Email body temp file
+             if [[ -f "$body_file"  ]] ; then rm -f "$body_file" ; fi   # Start with new tmp file
+             if [[ "$body"    != "" ]] ; then echo -e "\n$body" >> $body_file ;fi
+             sadm_ntfy2group "$SADM_NTFY_TOPIC" "$ws"   "$SADM_NTFY_URL" # Send Notification
+             if [[ $? -ne 0 ]] ;then sent_status=1 ;else sent_status=0 ;fi # Save ntfy return code
+             if [[ -f "body_file" ]] ; then rm -f "$body_file" ; fi     # Del. Tmp Body Text File
+             ;;
 
-    # SEND SLACK ALERT 
-    if [[ "$agroup_type" == "S" ]]   
-       then s_channel=`grep -i "^$agroup " $SADM_ALERT_FILE | head -1 | awk '{ print $3 }'` 
-            s_channel=`echo $s_channel | awk '{$1=$1;print}'`           # Del Leading/Trailing Space
-            slack_hook_url=`grep -i "^$agroup " $SADM_ALERT_FILE | head -1 | awk '{ print $4 }'` 
-            slack_hook_url=`echo $s_channel | awk '{$1=$1;print}'`      # Del Leading/Trailing Space
-            if [ "$SADM_DEBUG" -gt 4 ]                                  # Library Debugging ON 
-                then sadm_write_log "Slack Channel=$s_channel got Webhook=${slack_hook_url}"
-            fi
-            if [ "$aattach" != "" ]                                     # If Attachment Specified
-                then logtail=`tail -20 ${aattach}`                      # Attach file last 50 lines
-                     body="${body}\n\n*----Attachment----*\n${logtail}" # To Slack Message
-            fi
-            s_text="$body"                                              # Set Final Alert Text
-            escaped_msg=$(echo "${s_text}" |sed 's/\"/\\"/g' |sed "s/'/\'/g" |sed 's/`/\`/g')
-            s_text="\"text\": \"${escaped_msg}\""                       # Set Final Text Message
-            s_icon="warning"                                            # Message Slack Icon
-            s_md="\"mrkdwn\": true,"                                    # s_md format to true
-            json="{\"channel\": \"${s_channel}\", \"icon_emoji\": \":${s_icon}:\", ${s_md} ${s_text}}"
-            if [ "$SADM_DEBUG" -gt 4 ]
-                then sadm_write_log "$SADM_CURL -s -d \"payload=$json\" ${slack_hook_url}"
-            fi
-            SRC=`$SADM_CURL -s -d "payload=$json" $slack_hook_url`      # Send Slack Message
-            if [ "$SADM_DEBUG" -gt 4 ] ; then sadm_write_log "Status after send to Slack is ${SRC}" ;fi
-            if [ $SRC = "ok" ]                                          # If Sent Successfully
-                then sent_status=0                                               # Set Return code to 0
-                     wstatus="[ OK ] Slack message sent with success to $agroup ($SRC)" 
-                     sadm_write_log "${wstatus}"                        # Advise User
-                else wstatus="[ ERROR ] Sending Slack message to $agroup ($SRC)"
-                     sadm_write_log "${wstatus}"                        # Advise User
-                     sent_status=1                                               # When Error Return Code 1
-            fi
-    fi 
+        # Send Slack Alert
+        s|S) body_file=$(mktemp "$SADMIN/tmp/${SADM_INST}4_XXX")        # Email body temp file
+             if [[ -f "$body_file"  ]] ; then rm -f "$body_file" ; fi   # Start with new tmp file
+             if [[ "$body"    != "" ]] ; then echo -e "\n$body" >> $body_file ;fi
+             sadm_send2slack "$SADM_ALERT_GROUP" 
+             if [[ $? -ne 0 ]] ;then sent_status=1 ;else sent_status=0 ;fi # Save ntfy return code
+             if [[ -f "body_file" ]] ; then rm -f "$body_file" ; fi     # Del. Tmp Body Text File
+             ;;
 
-
-
-    # SEND NOTIFICATION WITH NTFY
-    if [[ "$agroup_type" == "N" ]]   
-        then sadm_write_log "NTFY message is in development ..."
-             sent_status=1
-    fi 
-
-
-
-    # SEND TEXTO/SMS ALERT
-    if [[ "$agroup_type" == "T" ]]   
-       then amember=`grep -i "^$agroup " $SADM_ALERT_FILE |awk '{print $3}'` # Get Group Members 
-            amember=`echo $amember | awk '{$1=$1;print}'`               # Del Leading/Trailing Space
-            total_error=0                                               # Total Error Counter Reset
-            sent_status=0                                                        # Function Return Code Def.
-            for i in $(echo $amember | tr ',' '\n')                     # For each member of group
-                do
-                if [ "$SADM_DEBUG" -gt 4 ] 
-                    then printf "\nProcessing '$agroup' sms group member '${i}'.\n" 
-                fi   
-                # Get the Group Members of the Alert Group (Cellular No.)
-                acell=`grep -i "^$i " $SADM_ALERT_FILE |awk '{print $3}'` # Get GroupMembers Cell
-                acell=`echo $acell   | awk '{$1=$1;print}'`             # Del Leading/Trailing Space
-                agtype=`grep -i "^$i " $SADM_ALERT_FILE |awk '{print $2}'` # GroupType should be C
-                agtype=`echo $agtype | awk '{$1=$1;print}'`             # Del Leading/Trailing Space
-                agtype=`echo $agtype | tr "[:lower:]" "[:upper:]"`      # Make Grp Type is uppercase
-                if [ "$agtype" != "C" ]                                 # Member should be type [C]
-                    then sadm_write_log "Member of '$agroup' alert group '$i' is not a type 'C' alert."
-                         sadm_write_log "Alert not send to '$i', proceeding with next member."
-                         ((total_error++))                              # Increase Error Counter                      
-                         continue
-                fi
-                T_URL=$SADM_TEXTBELT_URL                                # Text Belt URL
-                T_KEY=$SADM_TEXTBELT_KEY                                # User Text Belt Key
-                reponse=`${SADM_CURL} -s -X POST $T_URL -d phone=$acell -d "message=$body" -d key=$T_KEY`
-                echo "$reponse" | grep -i "\"success\":true," >/dev/null 2>&1   # Success Response ?
-                sent_status=$?                                                   # Save Error Number
-                if [ $RC -eq 0 ]                                        # If Error Sending Email
-                    then wstatus="SMS message sent to group $agroup '$acell'." 
-                    else wstatus="Error ($RC) sending SMS message to group $agroup '$acell'"
-                         sadm_write_log "$wstatus"                      # Advise USer
-                         sadm_write_log "$reponse"                      # Error msg from Textbelt
-                         ((total_error++))                              # Increase Error Counter
-                         sent_status=1                                  # When Error Return Code 1
-                fi
-                done
-            if [ $total_error -ne 0 ] ; then sent_status=1 ; else sent_status=0 ; fi      # If Error Sending SMS
-    fi 
-
-
-#    0  = Alert Type ($htype)           = [S]cript [E]rror [W]arning [I]nfo
-#   1st = Alert Date ($hsdate)          = Alert Event/Start Date (YYYY/MM/DD)
-#   2nd = Alert Time ($hstime)          = Alert Event/Start Time (HH:MM:SS)
-#   3th = Alert Group Name ($hgroup)    = Group Name (Must exist in $SADMIN/cfg/alert_group.cfg)
-#   4th = Server Name ($hsystem)        = Hostname where the event happen
-#   5th = Script Name ($hscript)        = Space or Script Name
-#   6th = Alert Description ($hdesc)    = Message (String)
-#   7th = Script_alert_type ($hstype)   = 0=No Alert, 1=Alert OnError, 2=Alert OnSuccess, 3=Always
-#   8th = Script End date ($hedate)     = Script execution end date (YYYY.MM.DD) else 0 
-#   9th = Script End time ($hetime)     = Script execution end time (HH:MM:SS) else 0 
-#  10th = Script Elapse time ($helapse) = Script time of execution (HH:MM:SS) else 0 
-#  11th = Send alert status ($hrc)      = Send Alert status 0=OK 1=Error 
-#
+        # Send Texto (SMS) Alert
+        t|T) body_file=$(mktemp "$SADMIN/tmp/${SADM_INST}4_XXX")        # Email body temp file
+             if [[ -f "$body_file"  ]] ; then rm -f "$body_file" ; fi   # Start with new tmp file
+             if [[ "$body"    != "" ]] ; then echo -e "\n$body" >> $body_file ;fi
+             sadm_send2sms "$SADM_ALERT_GROUP" 
+             if [[ $? -ne 0 ]] ;then sent_status=1 ;else sent_status=0 ;fi # Save ntfy return code
+             if [[ -f "body_file" ]] ; then rm -f "$body_file" ; fi     # Del. Tmp Body Text File
+             ;;
+    esac
 
     # Write Alert to History file
     hist_array[0]="$atype"                                      # [S]cript [E]rror [W]arning [I]nfo
@@ -2561,7 +2432,6 @@ sadm_send_alert()
             hist_array[10]=0                                    # No Elapse when sysmon alert
     fi 
     hist_array[11]=$sent_status                                 # Send status 0,1,2,3,4,5,6
-
     #for i in ${!hist_array[@]}; do
     #    echo "[$i] ${hist_array[$i]}"
     #done
@@ -2569,8 +2439,6 @@ sadm_send_alert()
     write_history "${hist_array[@]}"                            # Go Write history
     return $RC
 }
-
-
 
 
 
@@ -2695,9 +2563,9 @@ main_process()
     build_server_list                                                   # Create List in $TMP_FILE1
     if [ $? -ne 0 ] 
         then sadm_write_err "[ ERROR ] Building a list of actives clients." 
-             ((PROCESS_ERROR++))                                        # Increase Error Counter
-             sadm_stop $PROCESS_ERROR                                   # Close SADMIN Tools
-             exit $PROCESS_ERROR                                        # Back to the O/S
+             sadm_write_err "          Script aborted abnormally."
+             sadm_stop 1                                                # Close SADMIN Tools
+             exit 1                                                     # Back to the O/S
     fi 
 
 
@@ -2707,7 +2575,7 @@ main_process()
 
 
     # Go Process All Active systems.
-    process_servers                                                     # Process Active Linux
+    process_servers                                                     # Process Active System
     PROCESS_ERROR=$?                                                    # Save Nb. Errors in process
 
     # Print Total Scripts Errors
