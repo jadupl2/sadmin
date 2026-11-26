@@ -3026,7 +3026,8 @@ sadm_get_alert_group_data()
         then msg="Invalid alert group type '$SADM_ALERT_GROUP_TYPE' for group '$SADM_ALERT_GROUP'." 
              sadm_write_err "[ ERROR ] $msg"                             # Advise User 
              msg="You may want to check any syntax error in the alert group file 'SADM_ALERT_FILE'."
-             sadm_write_err "[ ERROR ] $msg"                             # Advise User              sadm_stop 1
+             sadm_write_err "[ ERROR ] $msg"                             # Advise User              
+             sadm_stop 1
              exit 1
     fi    
 
