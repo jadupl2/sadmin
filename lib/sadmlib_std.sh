@@ -303,7 +303,7 @@
 #@2026_11_20 lib v04.93.00 Include loading of new format of Alert Group file (alert_group.json),
 #@2026_11_20 lib v04.93.01 Fix result of 'sadm_server_disks()' function.
 #@2026_11_25 lib v04.93.02 Add 'sadm_exec_script()' & alert group file is now a '.json' file format.
-#@2026_11_25 lib v04.93.03 Add Notify (ntfy) messaging service (see alert_group.json).
+#@2026_11_25 lib v04.93.03 Add ntfy messaging service (see alert_group.json), command 'jq' needed.
 #@2026_11_25 lib v04.93.04 Add fct sadm_send2ntfy(), sadm_ntfy2group(), sadm_sms2group, 
 #                          sadm_email2group, sadm_send2slack
 #===================================================================================================
@@ -1328,7 +1328,17 @@ sadm_load_cmd_path() {
     SADM_SED=$(sadm_get_command_path "sed")                             # Get sed cmd path  
     SADM_RRDTOOL=$(sadm_get_command_path "rrdtool")                     # Get rrdtool cmd path  
     SADM_INXI=$(sadm_get_command_path "inxi")                           # Get inxi cmd path  
+
+    # JQ Command is needed to read/write json file (Alert Group file)
     SADM_JQ=$(sadm_get_command_path "jq")                               # Get jq cmd path  
+    if [[ "$SADM_JQ" == "" ]] 
+        then sadm_write_err "The 'jq' command is missing, you need to install it." 
+             sadm_write_err "Debian Family : 'apt install jq'."
+             sadm_write_err "Redhat Family : 'dnf install jq'."
+             sadm_write_err "Script aborted " 
+             return 1 
+    fi 
+
     return 0
 }
 
@@ -2332,39 +2342,13 @@ sadm_server_disks() {
 
     case "$(sadm_get_ostype)" in
         "LINUX") STMP="/tmp/sadm_server_disk_$$.txt"                    # Name TMP Working file
-
-                 SOSNAME=$(sadm_get_osname) ; SOSVER=$(sadm_get_osmajorversion)
-                 #$SADM_FDISK  -l | grep -i '^Disk /dev' | awk -F, '{print $1}' >$STMP
                  $LSBLK -dn -o NAME,SIZE | grep -vi 'zram'  >$STMP      # disk name, size, noheading
-
                  while read xline                                       # Read Each disks line
                     do
-                    if [ "$index" -ne 0 ]                               # Don't add , for 1st Disk
-                        then output_line="${output_line},"              # For others disks add ","
-                    fi
-                    ## Get the Disk Name & remove leading and trailing spaces
-                    dname=$(echo $xline | awk '{ print $1 }' | awk '{$1=$1;print}')
-
-                    # Get Disk Size
-                    dsize=$(echo $xline | awk '{ print $2 }' | awk '{$1=$1;print}')
-#
-                    ## Get Size Unit (GB,MB,TB)
-                    #disk_unit=$(echo $xline | awk '{ print $3 }' | awk '{print substr($0,length-1,2)}')
-                    #disk_unit=$(sadm_toupper $disk_unit)                # Make sure is in Uppercase
-#
-                    ## Convert Disk Size in MB if needed
-                    #if [ "$disk_unit" = "GB" ]                          # If GB Unit
-                    #   then dsize=$(echo "($dsize * 1024) / 1" | $SADM_BC)  # Convert GB into MB
-                    #fi
-                    #if [ "$disk_unit" = "MB" ]                          # if MB Unit
-                    #   then dsize=$(echo "$dsize * 1"| $SADM_BC)        # If MB Get Rid of Decimal
-                    #fi
-                    #if [ "$disk_unit" = "TB" ]
-                    #   then dsize=$(echo "(($dsize*1024)*1024)/1"| $SADM_BC) # Convert GB into MB
-                    #fi
-
-                    output_line="${output_line}${dname} ${dsize}"       # Combine Disk Name & Size
-                    #output_line="${output_line}${xline}"                # Combine Disk Name & Size
+                    if [ "$index" -ne 0 ] ;then output_line="${output_line}," ; fi 
+                    dname=$(echo "$xline" | awk '{print $1}' | xargs)   # Del Leading/Trailing space
+                    dsize=$(echo "$xline" | awk '{print $2}' | xargs)   # Disk Size
+                    output_line="${output_line}${dname}|${dsize}"       # Combine Disk Name & Size
                     ((index++))                                         # Increment Index by 1
                     done < $STMP
                  rm -f $STMP> /dev/null 2>&1                            # Remove Temp File
@@ -2943,7 +2927,7 @@ sadm_get_alert_group_type()
     if [[ $? -ne 0 ]] ; then return 1 ; fi                              # No it's not valid
 
     if [[ $SADM_DEBUG -gt 4 ]] ; then sadm_write_log "Get alert group type of '$AGROUP'." ; fi 
-    #RESULT=$($SADM_JQ --arg grp "$AGROUP" '.[$grp]' $SADM_ALERT_FILE)
+    RESULT=$($SADM_JQ --arg grp "$AGROUP" '.[$grp]' $SADM_ALERT_FILE)
 
     SADM_ALERT_GROUP_TYPE=$($SADM_JQ ".${AGROUP}.type" "$SADM_ALERT_FILE" | tr 'a-z' 'A-Z' | tr -d "\"")
     if [[ "$SADM_ALERT_GROUP_TYPE" == "null" ]] 
