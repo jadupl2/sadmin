@@ -1030,10 +1030,10 @@ sub check_service {
             system("systemctl status $srv.service > /dev/null 2>&1");
             my $exit_code = $? >> 8;                                    # Extract exit code from cmd
             if ($exit_code == 4) {                                      # ExitCode 4 srv not found
-                print "\nThe service '$srv.service' is NOT a valid service on this systemd system.";
+                print "\nThe service '$srv.service' is NOT a valid service on this system.";
                 next;                                                  # Continue with next service
             } else {
-                print "\nThe service '$srv.service' exists and is valid.";
+                print "\nThe service '$srv.service' exists and is running.";
                 $service_count+=1 ;                                     # +1= Nb srv UP, Nb.running
                 $service_running_name = $srv ;                          # Save name of serv. running
             }             
