@@ -203,11 +203,8 @@ main_process()
     exec_script "sadm_backupdb.sh"                                      # Name of Script to execute
     if [ $? -ne 0 ] ; then ERROR_COUNT=$(($ERROR_COUNT+1)) ; fi         # On Error Incr. Err. Count
 
-    # Set SADM_EXIT_CODE according to Error Counter (Return 1 or 0)
-    if [ "$ERROR_COUNT" -gt 0 ]                                         # If some error occured
-        then SADM_EXIT_CODE=1                                           # Error Set exit code to 1
-        else SADM_EXIT_CODE=0                                           # Succes Set exit code to 0
-    fi
+    # Set SADM_EXIT_CODE according to Error Counter (Return 0=Success 1=Error)
+    if [ "$ERROR_COUNT" -gt 0 ] ; then SADM_EXIT_CODE=1 ; else SADM_EXIT_CODE=0 ; fi
 
     return $SADM_EXIT_CODE                                              # Return No Error to Caller
 }
