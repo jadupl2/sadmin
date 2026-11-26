@@ -49,6 +49,7 @@
 #@2026_07_03 lib v03.30.01 Added NFY notification variables to output.
 #@2026_07_08 lib v03.31.01 Complete Rewritten, update with new Variables and functions.
 #@2026_10_01 lib V03.31.02 Replace variable 'SADM_ALERT_REPEAT' in sadmin.cfg, by 'SADM_ALERT_TTL'.
+#@2026_11_26 lib V03.31.03 Small disposition change and add '$SADM_JQ" to output.
 # --------------------------------------------------------------------------------------------------
 trap 'sadm_stop 0; exit 0' 2                                            # INTERCEPT The Control-C
 #set -x
@@ -80,7 +81,7 @@ export SADM_EXIT_CODE=0                                    # Pgm. Default Exit C
 export SADM_PN=$(basename "$0")                            # Script name(with extension)
 export SADM_INST="${SADM_PN%.*}"                           # Script name(without extension)
 
-export SADM_VER='03.31.02'                                 # Script version number
+export SADM_VER='03.31.03'                                 # Script version number
 export SADM_DESC="Functions & Variables available using SADMIN Tools."
 export SADM_ROOT_ONLY="N"                                  # Pgm. run only by root ? [Y] or [N]
 export SADM_SERVER_ONLY="N"                                # Pgm. run only on SADMIN server? [Y]/[N]
@@ -371,7 +372,7 @@ print_sadmin_cfg()
     printline "\$SADM_DOMAIN" "Server Creation Default Domain" "$SADM_DOMAIN" 
     printline "\$SADM_USER" "SADMIN User Name" "$SADM_USER"
     printline "\$SADM_GROUP" "SADMIN Group Name" "$SADM_GROUP"
-    printline "\$SADM_PWD_RANDOM" "Auto generation of '$SADM_USER' password" "$SADM_PWD_RANDOM"
+    printline "\$SADM_PWD_RANDOM" "Daily AutoGen pwd of '$SADM_USER' user: " "$SADM_PWD_RANDOM"
     printline "\$SADM_PID_TIMEOUT" "PID File Time To Live default in sec" "$SADM_PID_TIMEOUT Sec."
     printline "\$SADM_LOCK_TIMEOUT" "Maximum of sec. a system can be lock" "$SADM_LOCK_TIMEOUT Sec."
     printline "\$SADM_EMAIL_STARTUP" "Email at startup   Y/N (Default=Y)" "$SADM_EMAIL_STARTUP"
@@ -459,8 +460,8 @@ print_sadmin_cfg()
     if [[ "$special_output" == "N" ]] ; then presult="*Hidden*" ;fi
     printline "\$SADM_NTFY_USER"  "NTFY User"          "$presult"                 
 
-
     print_section_header "----- Files and Logs pruning Section -----" 
+
     printline "\$SADM_RCH_KEEPDAYS" "Nb. days to keep unmodified rch file" "$SADM_RCH_KEEPDAYS days"
     printline "\$SADM_LOG_KEEPDAYS" "Nb. days to keep unmodified log file" "$SADM_LOG_KEEPDAYS days"
     printline "\$SADM_MAX_RCHLINE" "Trim rch file to this max. of lines" "$SADM_MAX_RCHLINE lines"
@@ -469,16 +470,16 @@ print_sadmin_cfg()
     printline "\$SADM_MAX_ARC_LINE" "Max lines to keep in alert Archive" "$SADM_MAX_ARC_LINE lines"
     printline "\$SADM_NMON_KEEPDAYS" "Nb. of days to keep nmon perf. file" "$SADM_NMON_KEEPDAYS days"
 
-
     print_section_header "----- Subnet Network Scanner Section -----"
+
     printline "\$SADM_NETWORK1" "Network/Netmask 1 inv. IP/Name/Mac" "$SADM_NETWORK1"
     printline "\$SADM_NETWORK2" "Network/Netmask 2 inv. IP/Name/Mac" "$SADM_NETWORK2"
     printline "\$SADM_NETWORK3" "Network/Netmask 3 inv. IP/Name/Mac" "$SADM_NETWORK3"
     printline "\$SADM_NETWORK4" "Network/Netmask 4 inv. IP/Name/Mac" "$SADM_NETWORK4"
     printline "\$SADM_NETWORK5" "Network/Netmask 5 inv. IP/Name/Mac" "$SADM_NETWORK5"
 
-
     print_section_header "----- ReaR Backup Section -----"
+
     printline "\$SADM_REAR_BACKUP_SCRIPT" "Rear Backup Script Name" "$SADM_REAR_BACKUP_SCRIPT"
     printline "\$SADM_REAR_NFS_SERVER" "Rear NFS Server IP or Name" "$SADM_REAR_NFS_SERVER"
     printline "\$SADM_REAR_NFS_SERVER_VER" "Rear NFS Server Version" "$SADM_REAR_NFS_SERVER_VER"
@@ -494,8 +495,8 @@ print_sadmin_cfg()
     printline "\$SADM_REAR_BATCH_MTH2RUN" "0=AnyMth, Months Numbers 1,2,12" "$SADM_REAR_BATCH_MTH2RUN"
     printline "\$SADM_REAR_BATCH_DATE2RUN" "0=AnyDate, Date to run [1,2...27,28]" "$SADM_REAR_BATCH_DATE2RUN"
 
-
     print_section_header "----- Backup Section -----"
+
     printline "\$SADM_BACKUP_NFS_SERVER" "NFS Backup IP or Server Name" "$SADM_BACKUP_NFS_SERVER"   
     printline "\$SADM_BACKUP_NFS_SERVER_VER" "NFS Backup server Version" "$SADM_BACKUP_NFS_SERVER_VER"
     printline "\$SADM_BACKUP_NFS_MOUNT_POINT" "NFS Backup Mount Point" "$SADM_BACKUP_NFS_MOUNT_POINT"
@@ -516,8 +517,8 @@ print_sadmin_cfg()
     printline "\$SADM_BACKUP_BATCH_MTH2RUN" "0=AnyMth, Months Numbers 1,2,12" "$SADM_BACKUP_BATCH_MTH2RUN"
     printline "\$SADM_BACKUP_BATCH_DATE2RUN" "0=AnyDate, Date to run [1,2...27,28]" "$SADM_BACKUP_BATCH_DATE2RUN"
 
-
     print_section_header "----- Virtual Machine Export Section -----"
+
     printline "\$SADM_VM_EXPORT_SCRIPT" "Virtual Machine Export Script Name" "$SADM_VM_EXPORT_SCRIPT"
     printline "\$SADM_VM_EXPORT_NFS_SERVER" "NFS Export Server" "$SADM_VM_EXPORT_NFS_SERVER"
     printline "\$SADM_VM_EXPORT_NFS_SERVER_VER" "Version du server NFS (3,4)" "$SADM_VM_EXPORT_NFS_SERVER_VER"
@@ -536,8 +537,8 @@ print_sadmin_cfg()
     printline "\$SADM_VM_EXPORT_BATCH_MTH2RUN" "0=AnyMth, Months Numbers 1,2,12" "$SADM_VM_EXPORT_BATCH_MTH2RUN"
     printline "\$SADM_VM_EXPORT_BATCH_DATE2RUN" "0=AnyDate, Date to run [1,2...27,28]" "$SADM_VM_EXPORT_BATCH_DATE2RUN"
 
-
     print_section_header "----- SADMIN Operating System Update Section -----"
+
     printline "\$SADM_OSUPDATE_SCRIPT" "Name of O/S update script" "$SADM_OSUPDATE_SCRIPT"
     printline "\$SADM_OSUPDATE_INTERVAL" "Threshold between o/s update in days" "$SADM_OSUPDATE_INTERVAL days"
     printline "\$SADM_OSUPDATE_AUTOREMOVE" "Remove unused package after update" "$SADM_OSUPDATE_AUTOREMOVE"
@@ -562,7 +563,7 @@ print_sadmin_cfg()
 #===================================================================================================
 print_directory()
 {
-    printheader " 5) Print Directories Variables Available to Users" 
+    printheader " 5) Directories Variables Available to Users" 
 
     printline "\$SADM_BASE_DIR"  "SADMIN Root Directory" "$SADM_BASE_DIR"
     printline "\$SADM_BIN_DIR"   "Main Script Directory" "$SADM_BIN_DIR"
@@ -597,11 +598,13 @@ print_directory()
 }
 
 
+
+
 # 6) Print Files Variables Available to Users
 #===================================================================================================
 print_file_variable()
 {
-    printheader " 6) Print Files Variables Available to Users" 
+    printheader " 6) Files Variables Available to Users" 
 
     printline "\$SADM_LOG_FILE" "Script Log File" "$SADM_LOG"
     printline "\$SADM_ERR_FILE" "Script Error Log file." "$SADM_ELOG"
@@ -635,6 +638,7 @@ print_file_variable()
 print_command_path()
 {
     printheader "7) Alias used to override malicious path change"
+
     printline "\$SADM_DMIDECODE" "'dmidecode' use to get model & type" "$SADM_DMIDECODE"
     printline "\$SADM_BC" "'bc' use to do some Math." "$SADM_BC"  
     printline "\$SADM_FDISK" "'fdisk' use to get partition info" "$SADM_FDISK"
@@ -648,6 +652,7 @@ print_command_path()
     printline "\$SADM_ETHTOOL" "'ethtool' use to get system IP" "$SADM_ETHTOOL"
     printline "\$SADM_RRDTOOL" "'rrdtool' binary location" "$SADM_RRDTOOL"
     printline "\$SADM_LSB_RELEASE" "'lsb_release' cmd (get dist. info)" "$SADM_LSB_RELEASE"
+    printline "\$SADM_JQ" "'lsb_release' cmd (get dist. info)" "$SADM_JQ"
     printline "\$SADM_INXI" "'inxi' binary location" "$SADM_INXI"
     if [ "$SADM_HOST_TYPE" = "S" ]                                      # Only on SADMIN Server
         then printline "\$SADM_MYSQL" "'mysql' binary location" "$SADM_MYSQL"
