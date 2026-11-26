@@ -306,6 +306,7 @@
 #@2026_11_25 lib v04.93.03 Add ntfy messaging service (see alert_group.json), command 'jq' needed.
 #@2026_11_25 lib v04.93.04 Add fct sadm_send2ntfy(), sadm_ntfy2group(), sadm_sms2group, 
 #                          sadm_email2group, sadm_send2slack
+#@2026_11_26 lib v04.93.05 Add message when AlertGroupType invalid, cause by syntax error in .json.
 #===================================================================================================
 trap 'exit 0' 2  
 #set -x
@@ -313,7 +314,7 @@ trap 'exit 0' 2
 
 # V A R I A B L E S      D E F I N I T I O N S
 # --------------------------------------------------------------------------------------------------
-export SADM_LIB_VER="04.93.04"                                          # This Library Version
+export SADM_LIB_VER="04.93.05"                                          # This Library Version
 export SADM_DASH=$(printf %80s |tr ' ' '=')                             # 80 equals sign line
 export SADM_FIFTY_DASH=$(printf %50s |tr ' ' '=')                       # 50 equals sign line
 export SADM_80_DASH=$(printf %80s |tr ' ' '=')                          # 80 equals sign line
@@ -3012,6 +3013,8 @@ sadm_get_alert_group_data()
        then sadm_write_err " "
             sadm_write_err "[ WARNING ] Invalid alert group name '$SADM_ALERT_GROUP'." 
             sadm_write_err "    - Group name wasn't found in alert group file '$SADM_ALERT_FILE'." 
+            msg="You may want to check any syntax error in the alert group file 'SADM_ALERT_FILE'."
+            sadm_write_err "    - $msg"                                 # Advise User              
             SADM_ALERT_GROUP='default'
             sadm_write_err "    - Defaulting to '$SADM_ALERT_GROUP' group name." 
             sadm_write_err " "
@@ -3022,7 +3025,8 @@ sadm_get_alert_group_data()
     if [[ $? -ne 0 ]]                                                    # Error getting it 
         then msg="Invalid alert group type '$SADM_ALERT_GROUP_TYPE' for group '$SADM_ALERT_GROUP'." 
              sadm_write_err "[ ERROR ] $msg"                             # Advise User 
-             sadm_stop 1
+             msg="You may want to check any syntax error in the alert group file 'SADM_ALERT_FILE'."
+             sadm_write_err "[ ERROR ] $msg"                             # Advise User              sadm_stop 1
              exit 1
     fi    
 
