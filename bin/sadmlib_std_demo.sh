@@ -703,7 +703,7 @@ print_db_variables()
     $CMDLINE -h $SADM_DBHOST $SADM_DBNAME -Ne "$SQL" 
 
     printheader "8) Database Information - Script information Table :"
-    SQL="describe script: "
+    SQL="describe script; "
     $CMDLINE -h $SADM_DBHOST $SADM_DBNAME -Ne "$SQL" 
     SQL="SHOW keys FROM script FROM sadmin;"
     $CMDLINE -h $SADM_DBHOST $SADM_DBNAME -Ne "$SQL" 
