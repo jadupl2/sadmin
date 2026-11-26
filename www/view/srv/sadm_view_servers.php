@@ -266,8 +266,10 @@ function display_data($count,$con,$row) {
 
     # Display Disk space available
     $DISK_SPACE = 0 ; 
+    #echo "srv_disk_info = ". $row['srv_disks_info'] ; 
     if ( ! empty($row['srv_disks_info'])) {                             # If Some disk(s) on system
         $DISK_ARRAY  = explode(",",$row['srv_disks_info']);             # Put disks list in array
+        #print_r($DISK_ARRAY);
         if (count($DISK_ARRAY) > 0) {                                   # If Array is not empty
            for ($i = 0; $i < count($DISK_ARRAY); ++$i) {                # Process one disk at a time
                list($DISK_DEV,$DISK_SIZE) = explode("|", $DISK_ARRAY[$i] ); # Split disk name & size
