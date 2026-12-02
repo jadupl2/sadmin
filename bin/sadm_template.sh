@@ -38,7 +38,8 @@
 # YYYY-MM- DD GROUPS   vXX.XX.XX ------------------ 69 Characters to describe change ----------------
 #@2026_08_02 template v00.01.00 Initial development version.
 #@2026_10_01 template v00.02.00 Replace variable 'SADM_ALERT_REPEAT' in sadmin.cfg by 'SADM_ALERT_TTL'.
-#
+#@2026_10_02 template v00.03.00 Add 'SADM_ALERT_GROUP_TYPE' = [M]ail, [N]tfy, [T]Texto/SMS, [S]lack.
+#@2026_10_02 template v00.03.00 Add 'SADM_ALERT_GROUP_MEMBERS' array,Member(s) of $SADM_ALERT_GROUP.
 #---------------------------------------------------------------------------------------------------
 # Add trap to catch ^C and stop script gracefully.
 trap 'sadm_stop 1; exit 1' 2                                        
@@ -107,7 +108,9 @@ export SADM_SSH_CMD="${SADM_SSH} -qnp ${SADM_SSH_PORT} "   # SSH CMD to Access c
 # Variables Below Are Taken From SADMIN Configuration File (sadmin.cfg) when the Library is loaded.
 # You Can Overridde them On A Per Program Basis (If Needed).
 #export SADM_ALERT_TYPE=1                                   # 0=NoAlert 1=OnError 2=OnOK 3=Always
-#export SADM_ALERT_GROUP="default"                          # Error Group Define  (alert_group.json)
+#export SADM_ALERT_GROUP="default"                          # Error Group Define  (alert_group.json
+#export SADM_ALERT_GROUP_TYPE=""                            # [M]ail, [N]tfy, [T]Texto/SMS, [S]lack
+#export SADM_ALERT_GROUP_MEMBERS=()                         # Array, Member(s) of $SADM_ALERT_GROUP
 #export SADM_WARNING_GROUP="default"                        # Warning Alert Group (alert_group.json)   
 #export SADM_INFO_GROUP="default"                           # Info Alert Group    (alert_group.json)
 #export SADM_ALERT_TTL=86400                                # Alert ignored after 86400 Sec = 24hrs
@@ -124,7 +127,7 @@ export SADM_SSH_CMD="${SADM_SSH} -qnp ${SADM_SSH_PORT} "   # SSH CMD to Access c
 # Script Global Variables Definitions
 # --------------------------------------------------------------------------------------------------
 
-
+export SADM_OS_NAME=$(sadm_get_osname)                     # REDHAT,ROCKY,ALMA,CENTOS,DEBIAN,UBUNTU
 
 
 
@@ -303,7 +306,7 @@ process_systems()
 # --------------------------------------------------------------------------------------------------
 main_process()
 {
-    # If script is run from command line, ask user if want to continue (To avoid causing damage).
+    # If script is run from command line, ask user if want to continue (To avoid causing problem).
     if [ -t 0 ]                                                         # Running from cmdline
         then sadm_write_log "$SADM_PN v${SADM_VER}"                     # Script name & version
              sadm_write_log "$SADM_DESC"                               # Script description
