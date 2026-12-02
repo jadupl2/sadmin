@@ -313,15 +313,14 @@
 #@2026_12_02 lib v04.93.09 New function 'sadm_get_alert_group_type()' return 0=OK, 'M','S','T','N' 
 #@2026_12_02 lib v04.93.10 New function '0=OK,set 'SADM_ALERT_GROUP_MEMBERS' list of members of group.
 #@2026_12_02 lib v04.93.11 New function 'sadm_get_alert_group_data()' valid Group,set GroupType,member.
-#@2026_12_02 lib v04.93.12 New functions sadm_email2group(),sadm_ntfy2group(),sadm_send2slack(),sadm_sms2group()''
 #===================================================================================================
 trap 'exit 0' 2  
 #set -x
-
+ 
 
 # V A R I A B L E S      D E F I N I T I O N S
 # --------------------------------------------------------------------------------------------------
-export SADM_LIB_VER="04.93.12"                                          # This Library Version
+export SADM_LIB_VER="04.93.11"                                          # This Library Version
 export SADM_DASH=$(printf %80s |tr ' ' '=')                             # 80 equals sign line
 export SADM_FIFTY_DASH=$(printf %50s |tr ' ' '=')                       # 50 equals sign line
 export SADM_80_DASH=$(printf %80s |tr ' ' '=')                          # 80 equals sign line
