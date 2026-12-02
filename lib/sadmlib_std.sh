@@ -279,14 +279,14 @@
 #@2026_07_09 lib v04.92.03 Fix issue new SADMIN section 1.60 (If using old version use default) 
 #@2026_07_11 lib v04.92.04 Add Code for "SADM_GROUP_ONLY", Modify Error Msg. when sendmail failed.
 #@2026_07_14 lib v04.92.05 Fix problem with the addition of 'SADM_GROUP_ONLY' and minor fixes
-#@2026_07_22 lib V04.92.06 Add Array of $SADM_OS_SUPPORTED, $SADM_LWEEKDAY, $SADM_LMTH_NAME
+#@2026_07_22 lib V04.92.06 Add Array of $SADM_SUPPORTED_OS, $SADM_LWEEKDAY, $SADM_LMTH_NAME
 #@2026_07_22 lib V04.92.07 Replace dash '-' with equal sign '=' 
 #@2026_07_23 lib V04.92.08 Change to sadm_write_log() to deal with special characters
 #@2026_07_27 lib V04.92.09 Fix error "SADM_ROOT_ONLY" and "SADM_SERVER_ONLY" command not found.
 #@2026_08_23 lib V04.92.10 Add variable 'SADM_HOST_DEV' not to delete $SADMIN/www on that system.
 #@2026_09_04 lib V04.92.11 Add variable 'SADM_CFG_VERSION' to track the configuration file version.
 #@2026_09_06 lib V04.92.12 Send email function revision to fix bug.
-#@2026_09_13 lib V04.92.13 New array 'SADM_OS_SUPPORTED','SADM_REDHAT_FAMILY','SADM_DEBIAN_FAMILY'
+#@2026_09_13 lib V04.92.13 New array 'SADM_SUPPORTED_OS','SADM_REDHAT_FAMILY','SADM_DEBIAN_FAMILY'
 #@2026_09_14 lib V04.92.14 Fix some epoch time math and code revision of sending email.
 #@2026_09_27 lib V04.92.15 Fix problem when sending multiple attachments by email (sadm_sendmail)
 #@2026_10_01 lib V04.92.16 Remove variable 'SADM_ALERT_REPEAT' to sadmin.cfg, by SADM_ALERT_TTL.
@@ -306,7 +306,14 @@
 #@2026_11_25 lib v04.93.03 Add ntfy messaging service (see alert_group.json), command 'jq' needed.
 #@2026_11_25 lib v04.93.04 Add fct sadm_send2ntfy(), sadm_ntfy2group(), sadm_sms2group, 
 #                          sadm_email2group, sadm_send2slack
-#@2026_11_26 lib v04.93.05 Add message when AlertGroupType invalid, cause by syntax error in .json.
+#@2026_12_02 lib v04.93.05 New function 'sadm_get_os_family()' return 'REDHAT','DEBIAN','UNIX','OTHER'.
+#@2026_12_02 lib v04.93.06 New function 'sadm_supported_os()' return 0=Supported else Not Supported.
+#@2026_12_02 lib v04.93.07 New function 'sadm_validate_alert_group()' return 0=Exist 1-Invalid group.
+#@2026_12_02 lib v04.93.08 New function 'sadm_get_alert_group_type()' 1=Error,0=OK set 'ALERT_GROUP_TYPE'.
+#@2026_12_02 lib v04.93.09 New function 'sadm_get_alert_group_type()' return 0=OK, 'M','S','T','N' 
+#@2026_12_02 lib v04.93.10 New function '0=OK,set 'SADM_ALERT_GROUP_MEMBERS' list of members of group.
+#@2026_12_02 lib v04.93.11 New function 'sadm_get_alert_group_data()' valid Group,set GroupType,member.
+#@2026_12_02 lib v04.93.12 New functions sadm_email2group(),sadm_ntfy2group(),sadm_send2slack(),sadm_sms2group()''
 #===================================================================================================
 trap 'exit 0' 2  
 #set -x
@@ -314,7 +321,7 @@ trap 'exit 0' 2
 
 # V A R I A B L E S      D E F I N I T I O N S
 # --------------------------------------------------------------------------------------------------
-export SADM_LIB_VER="04.93.05"                                          # This Library Version
+export SADM_LIB_VER="04.93.12"                                          # This Library Version
 export SADM_DASH=$(printf %80s |tr ' ' '=')                             # 80 equals sign line
 export SADM_FIFTY_DASH=$(printf %50s |tr ' ' '=')                       # 50 equals sign line
 export SADM_80_DASH=$(printf %80s |tr ' ' '=')                          # 80 equals sign line
@@ -458,12 +465,14 @@ export SADM_ALERT_TTL=86400                                 # Alert Valid TimeTo
 #
 export SADM_TEXTBELT_KEY="textbelt"                         # Textbelt.com API Key
 export SADM_TEXTBELT_URL="https://textbelt.com/text"        # Textbelt.com API URL
+#
 export SADM_NTFY_EMAIL=""                                   # NTFY Email Address
 export SADM_NTFY_PWD=""                                     # NTFY Password
 export SADM_NTFY_TOKEN=""                                   # NTFY Token
 export SADM_NTFY_TOPIC=""                                   # NTFY Topic
 export SADM_NTFY_URL="https://ntfy.sh"                      # NTFY URL
 export SADM_NTFY_USER=""                                    # NTFY User
+#
 export SADM_DAYS_HISTORY=14                                 # Days to move alert to Arch
 export SADM_MAX_ARC_LINE=1000                               # Max Lines in Alert Archive
 export SADM_CIE_NAME="Your Company Name"                    # Company Name
@@ -582,13 +591,15 @@ export SADM_VM_EXPORT_BATCH_MTH2RUN="0"                     # 0=AnyMonth or [1,2
 export SADM_VM_EXPORT_BATCH_DATE2RUN="0"                    # 0=AnyDate, Date to run [1,2...27,28]
 
 
-# Array of O/S Supported & Package Family - ${SADM_OS_SUPPORTED[2]} = "FEDORA" 
-export SADM_OS_SUPPORTED=("REDHAT" "CENTOS" "FEDORA" "ALMA" "ROCKY" "DEBIAN" "RASPBIAN" "UBUNTU" "MINT")
+# Array of O/S Supported & Package Family - ${SADM_SUPPORTED_OS[2]} = "FEDORA" 
 export SADM_REDHAT_FAMILY=("REDHAT" "CENTOS" "FEDORA" "ALMA" "ROCKY")
 export SADM_DEBIAN_FAMILY=("DEBIAN" "RASPBIAN" "UBUNTU" "MINT")
+export SADM_UNIX_FAMILY=("MACOS" "AIX" "HPUX" "SOLARIS")
+export SADM_SUPPORTED_OS=("$SADM_REDHAT_FAMILY" "$SADM_DEBIAN_FAMILY" "$SADM_UNIX_FAMILY")
+export SADM_OS_FAMILY=""                                    # Uppercase DEBIAN,REDHAT,UNIX
 
 
-# This host is use for my development and is treated as a SADMIN server
+# This host name is use for my development and is treated as a SADMIN server
 # This is to allow me to test the SADMIN web site on my development system.
 # The $SADMIN/www directories will not be deleted (Even if $SADM_HOST_TYPE="C") on this hostname. 
 export SADM_DEV_HOST="bilbo"                                # Development system host name
@@ -611,7 +622,25 @@ export SADM_SMTH_NAME=("in0" "Jan" "Feb" "Mar" "Apr" "May" "Jun" "Jul" "Aug" "Se
 
 
 # Local to Library Variable - Can't be use elsewhere outside this script
-export LOCAL_TMP="$SADM_TMP_DIR/sadmlib_tmp.$$"             # Local Temp File
+export LOCAL_TMP="$SADM_TMP_DIR/sadmlib_tmp.$$"              # Local Temp File
+
+# Constant Variable use in sadm_write_log() and sadm_write_err() definition.
+# If message begin with these constant, it's showed with in color by sadm_write_...
+SADM_ERROR="[ ERROR ]"                                       # [ ERROR ] in Red Trigger 
+SADM_FAILED="[ FAILED ]"                                     # [ FAILED ] in Red Trigger 
+SADM_WARNING="[ WARNING ]"                                   # [ WARNING ] in Yellow
+SADM_OK="[ OK ]"                                             # [ OK ] in Green Trigger
+SADM_SUCCESS="[ SUCCESS ]"                                   # [ SUCCESS ] in Green
+SADM_INFO="[ INFO ]"                                         # [ INFO] in Blue Trigger
+
+# When mess. contain one of these constant, they are substituted by their equivalent in color below.
+SADM_SERROR="${BOLD}${MAGENTA}[ ${RED}ERROR${MAGENTA} ]${NORMAL}"          # [ ERROR ] Red
+SADM_SFAILED="${BOLD}${MAGENTA}[ ${RED}FAILED${MAGENTA} ]${NORMAL}"        # [ FAILED ] Red
+SADM_SWARNING="${BOLD}${MAGENTA}[ ${YELLOW}WARNING${MAGENTA} ]${NORMAL}"   # [ WARNING ] Yellow
+SADM_SOK="${BOLD}${MAGENTA}[ ${GREEN}OK${MAGENTA} ]${NORMAL}"              # [ OK ] Green
+SADM_SSUCCESS="${BOLD}${MAGENTA}[ ${GREEN}SUCCESS${MAGENTA} ]${NORMAL}"    # [ SUCCESS ] Green
+SADM_SINFO="${BOLD}${MAGENTA}[ ${BLUE}INFO${MAGENTA} ]${NORMAL}"           # [ INFO ] Blue
+
 
 # Misc. Screen Attribute
 if [ -z "$TERM" ] || [ "$TERM" = "dumb" ] || [ "$TERM" = "unknown" ]
@@ -679,26 +708,97 @@ if [ -z "$TERM" ] || [ "$TERM" = "dumb" ] || [ "$TERM" = "unknown" ]
 fi 
 
 
-# Constant Variable use in sadm_write_log() and sadm_write_err() definition.
-# If message begin with these constant, it's showed with in color by sadm_write_...
-SADM_ERROR="[ ERROR ]"                                       # [ ERROR ] in Red Trigger 
-SADM_FAILED="[ FAILED ]"                                     # [ FAILED ] in Red Trigger 
-SADM_WARNING="[ WARNING ]"                                   # [ WARNING ] in Yellow
-SADM_OK="[ OK ]"                                             # [ OK ] in Green Trigger
-SADM_SUCCESS="[ SUCCESS ]"                                   # [ SUCCESS ] in Green
-SADM_INFO="[ INFO ]"                                         # [ INFO] in Blue Trigger
-
-# When mess. contain one of these constant, they are substituted by their equivalent in color below.
-SADM_SERROR="${BOLD}${MAGENTA}[ ${RED}ERROR${MAGENTA} ]${NORMAL}"          # [ ERROR ] Red
-SADM_SFAILED="${BOLD}${MAGENTA}[ ${RED}FAILED${MAGENTA} ]${NORMAL}"        # [ FAILED ] Red
-SADM_SWARNING="${BOLD}${MAGENTA}[ ${YELLOW}WARNING${MAGENTA} ]${NORMAL}"   # WARNING Yellow
-SADM_SOK="${BOLD}${MAGENTA}[ ${GREEN}OK${MAGENTA} ]${NORMAL}"              # [ OK ] Green
-SADM_SSUCCESS="${BOLD}${MAGENTA}[ ${GREEN}SUCCESS${MAGENTA} ]${NORMAL}"    # SUCCESS Green
-SADM_SINFO="${BOLD}${MAGENTA}[ ${BLUE}INFO${MAGENTA} ]${NORMAL}"           # INFO Blue
 
 
 
 
+
+# ---------------------------------------------------------------------------------------------------
+#""" 
+# SADM_SUPPORTED_OS()
+#
+#   Determine if current O/S name is supported by this Library.
+#       - Supported system got to be define in 'sadm_supported_os' array to be valid.
+#
+#   Argument (str) : 
+#       None :  Operating System Name to determine if supported by library.
+#                - Function '$(sadm_get_osname)' will return current O/S name.
+#
+#   Return Code (Int) : 
+#       0 = O/S is supported by current Library
+#       1 = O/S is not supported by current Library
+#   
+#   Example  : 
+#       if [[ "$(SADM_SUPPORTED_OS)" ]] 
+#           then echo "$(sadm_get_osname) is Supported" 
+#           else echo "$(sadm_get_osname) is Not Supported" 
+#       fi
+#
+#"""
+sadm_supported_os() 
+{
+    os=$(sadm_get_osname)                                               # Get O/S Name in Uppercase
+    RC=1                                                                # O/S unknown yet
+
+    for wos in "${SADM_SUPPORTED_OS@]}"                                # Loop in O/S supported array
+      do 
+      if [[ "$wos" == "$os" ]] ; then return 0 ; fi                     # If O/S In Supported array
+      done
+    if [[ "$RC" -ne 0 ]] 
+        then sadm_write_err "[ ERROR ] O/S '$os' is currently not supported by current Library."
+    fi 
+    return $RC
+}
+
+
+
+
+# ---------------------------------------------------------------------------------------------------
+#""" 
+# sadm_get_os_family()
+#
+#   Return what the current system of witch family (1=Debian, 2=Redhat)
+#       - Supported system got to be define in 'SADM_SUPPORTED_OS' array to be valid.
+#
+#   Argument (str) : None
+#
+#   Returns (str)
+#       'DEBIAN' : If curtrent O/S is part of the Debian Family.
+#       'REDHAT' : If curtrent O/S is part of the RedHat Family.
+#       'MACOS'  : If curtrent O/S is part of the Unix Family.
+#       'OTHER'  : If part of unknown O/S family.
+#   
+#   Example  : 
+#       sadm_write_log "The O/S family of current system is $(sadm_get_os_family)"
+#
+#"""
+sadm_get_os_family() 
+{
+    os=$(sadm_get_osname)                                               # Get O/S Name in Uppercase
+    RC=1                                                                # Family unknown yet
+
+    for wos in "${SADM_DEBIAN_FAMILY[@]}"                               # Chech in Debian Array
+      do 
+      if [[ "$wos" == "$os" ]] ;then RC=0 ; echo "DEBIAN" ;return 0 ;fi # Found OS in Debian Family
+      done
+
+    for wos in "${SADM_REDHAT_FAMILY[@]}"                               # Chech in RedHat Array
+      do 
+      if [[ "$wos" == "$os" ]] ;then RC=0 ; echo "REDHAT" ;return 0 ;fi # Found OS in RedHat Family
+      done
+
+    for wos in "${SADM_UNIX_FAMILY[@]}"                                 # Check in Unix Array
+      do 
+      if [[ "$wos" == "$os" ]] ;then RC=0 ; echo "UNIX"   ;return 0 ;fi # Found OS in Unix Family
+      done
+
+    echo "OTHER"                                                        # Echo Others Family
+    return $RC
+}
+
+
+
+# ---------------------------------------------------------------------------------------------------
 # Function return the string received to uppercase
 sadm_toupper() {
     echo "$1" | tr  "[:lower:]" "[:upper:]"
@@ -930,6 +1030,8 @@ sadm_get_username() {
     fi
     echo "$username"
 }
+
+
 
 
 # --------------------------------------------------------------------------------------------------
@@ -1255,6 +1357,8 @@ sadm_get_command_path() {
 #
 #   1= If couldn't determine package type and echo and empty string
 #
+# Test: 
+# packtype=$(basename $(for cmd in dpkg rpm pacman apk xbps-install; do command -v $cmd && break; done))
 sadm_get_packagetype() {
     packtype=""                                                     # Initial Package None
     found=$(sadm_get_command_path 'rpm')                            # Is command rpm available ?
@@ -3139,16 +3243,16 @@ sadm_start() {
     fi
 
     # Validate Alert Group and : 
-    # - Set Alert Group Type '$SADM_ALERT_GROUP_TYPE' to : 
-    #    - 'M' Specify a Mail Group.
-    #    - 'S' Specify a Slack Group .
-    #    - 'T' Specify a SMS (Texto) Group. 
-    #    - 'N' Specify Notification group for ntfy
-    # - Set Alert Group Member(s) in the array '$SADM_ALERT_GROUP_MEMBERS'.
-    #   - Member name and value are separated by a ':'.
-    #   - Example of items in the array : 'robin:robin@batcave.com batman:batman@batcave.com' 
+    #   - Set Alert Group Type '$SADM_ALERT_GROUP_TYPE' to : 
+    #      - 'M' Specify a eMail Group.
+    #      - 'S' Specify a Slack Group .
+    #      - 'T' Specify a SMS (Texto) Group. 
+    #      - 'N' Specify Notification group for ntfy
+    #   - Set Alert Group Member(s) in the array '$SADM_ALERT_GROUP_MEMBERS'.
+    #     - Member name and value are separated by a ':'.
+    #     - Example of items in the array : 'robin:robin@batcave.com batman:batman@batcave.com' 
     # If error detected during this validation, the user is advise and script abort and exit 1.
-    sadm_get_alert_group_data "$SADM_ALERT_GROUP"                          # Gather info of alert Group
+    sadm_get_alert_group_data "$SADM_ALERT_GROUP"                       # Gather info of alert Group
 
     sadm_write_log_header                                               # Go write log header
     
@@ -3469,21 +3573,19 @@ sadm_stop() {
     if [ -e "$SADM_TMP_FILE3" ]     ; then rm -f $SADM_TMP_FILE3    >/dev/null 2>&1 ; fi
     if [ -e "$SADM_LIBTMP_FILE1" ]  ; then rm -f $SADM_LIBTMP_FILE1 >/dev/null 2>&1 ; fi
     
-
     # If error log or the RCH file are empty, we can delete them
     if [ ! -s "$SADM_ELOG" ]     ; then rm -f $SADM_ELOG     >/dev/null 2>&1 ; fi
     if [ ! -s "$SADM_RCH_FILE" ] ; then rm -f $SADM_RCH_FILE >/dev/null 2>&1 ; fi
 
-
     # If script is running on the SADMIN server, rsync log and rch immediatly to global web dir.
-    if [[ "$SADM_HOST_TYPE" = "S" ]] && [[ $(id -u) -eq 0 ]]            # Only run on SADMIN server
+    if [[ "$SADM_HOST_TYPE" == "S" ]] && [[ $(id -u) -eq 0 ]]           # Only run on SADMIN server
        then 
             # Rsync Local 'log' directory ($SADMIN/log) to $SADMIN/www/dat/$SADM_HOSTNAME/log.
             WLOGDIR="${SADM_WWW_DAT_DIR}/${SADM_HOSTNAME}/log"          # Dest. Main log Directory
             if [ ! -d "${WLOGDIR}" ] ;then mkdir -p -m 775 $WLOGDIR ;fi # Create Dir if not exist
             CMD="rsync -ar --delete ${SADM_LOG_DIR}/ ${WLOGDIR}/" 
             eval "$CMD" >>$SADM_LOG 2>&1
-            if [ $? -ne 0 ] ; then sadm_write_err "[ ERROR ] Doing : $CMD" ; fi
+            if [ $? -ne 0 ] ; then sadm_write_err "[ ERROR ] Running : $CMD" ; fi
             if [[ $(id -u) -eq 0 ]] ; then chown -R $SADM_WWW_USER:$SADM_GROUP "$WLOGDIR"  ;fi 
 
             # Rsync system Local 'rch' directory to ($SADMIN/www/dat/$SADM_HOSTNAME)/rch)
@@ -3491,7 +3593,7 @@ sadm_stop() {
             if [ ! -d "${WRCHDIR}" ] ;then mkdir -p -m 775 $WRCHDIR ;fi # Create Dir if not exist
             CMD="rsync -ar --delete  ${SADM_RCH_DIR}/ ${WRCHDIR}/" 
             eval "$CMD" >>$SADM_LOG 2>&1
-            if [ $? -ne 0 ] ; then sadm_write_err "[ ERROR ] Doing : $CMD" ; fi
+            if [ $? -ne 0 ] ; then sadm_write_err "[ ERROR ] Running : $CMD" ; fi
             if [[ $(id -u) -eq 0 ]] ; then chown -R $SADM_WWW_USER:$SADM_GROUP "$WRCHDIR"  ;fi 
     fi
     return $SADM_EXIT_CODE
@@ -4347,6 +4449,7 @@ EOF
     if [ $? -ne 0 ] ; then echo "SADMIN=$SADMIN" >> $SADM_ETCENV ; fi   # Then add it to the file
 
 
+
     # Load the SADMIN configuration file $SADMIN/cfg/sadmin.cfg and set the SADMIN Global variables.
     if [[ "${BASH_SOURCE[0]}" == "${0}" ]]                              # If invoke from cmdline
         then printf "\n$(date "+%C%y.%m.%d %H:%M:%S") Loading $SADM_CFG_FILE ..."
@@ -4368,6 +4471,7 @@ EOF
     fi
     sadm_load_cmd_path                                                  # Load Cmd Path Variables
 
+    export SADM_OS_FAMILY="$(sadm_get_os_family)"                       # Uppercase DEBIAN or REDHAT
 
     # Build SSH command according to Path and Port used
     #export SADM_SSH_CMD="${SADM_SSH} -qnp ${SADM_SSH_PORT}"             # SSH Command to SSH CLient

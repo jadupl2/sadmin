@@ -209,7 +209,7 @@ debian_family = ["DEBIAN","UBUNTU","MINT","RASPBIAN"]
 # Command and package require by SADMIN Client to work correctly
 req_client = {}                                                         # Require Packages Dict.
 req_client = { 
-    'lsb_release':{ 'rpm':'lsb-release',                    'rrepo':'base',  
+    'lsb_release':{ 'rpm':'lsb_release',                    'rrepo':'base',  
                     'deb':'lsb-release',                    'drepo':'base'},
     'crontab'    :{ 'rpm':'cronie',                         'rrepo':'base',  
                     'deb':'cron',                           'drepo':'base'},
@@ -278,8 +278,6 @@ req_server = {
                        'deb':'rrdtool',                                        'drepo':'base'},
     'fping'         :{ 'rpm':'fping',                                          'rrepo':'epel',
                        'deb':'fping monitoring-plugins-standard',              'drepo':'base'},
-#    'arp-scan'      :{ 'rpm':'arp-scan',                                       'rrepo':'epel',
-#                       'deb':'arp-scan',                                       'drepo':'base'},
     'php'           :{ 'rpm':'php php-common php-cli php-mysqlnd php-mbstring','rrepo':'base', 
                        'deb':'php php-common php-cli php-mysql php-mbstring',  'drepo':'base'},
     'mysql'         :{ 'rpm':'mariadb-server ',                                'rrepo':'base',

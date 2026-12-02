@@ -121,22 +121,30 @@ shutdown_mail()
     echo -e "Greeting,\nOn $(date), system '$SADM_HOSTNAME' has initiated a shutdown."      > $wb
 
     # System Information
+    echo "----------"                                                                       >>$wb
     echo -e "\nUptime               : $(uptime)"                                            >>$wb
+    echo "----------"                                                                       >>$wb
     echo -e "\nLast 10 Reboot       :\n$(last -xF reboot shutdown | head -10)"              >>$wb
+    echo "----------"                                                                       >>$wb
     echo -e "\nLast 10 Users        :\n$(last -10 | head -10 | nl)"                         >>$wb
+    echo "----------"                                                                       >>$wb
     echo -e "\nTop 10 cpu processes :\n$(ps -eo pid,cmd,%mem,%cpu --sort=-%cpu | head)\n"   >>$wb
+    echo "----------"                                                                       >>$wb
     echo -e "\nHardware or kernel errors prior to power down :\n$(dmesg -l err)" | nl       >>$wb
+    echo "----------"                                                                       >>$wb
     echo -e "\nFilesystems usage    :\n$(df -hPT --total)\n"                                >>$wb    
 
     # P.S.  
+    echo "----------"                                                                       >>$wb
     echo -e "\nThe program '\$SADMIN/sys/${SADM_PN}' is reponsable for sending this email." >>$wb
     echo -e "   - If you wish to stop receiving this email on ALL your systems : "          >>$wb
     echo -e "       - Just set 'SADM_EMAIL_SHUTDOWN' to 'N' in '$SADMIN/cfg/sadmin.cfg'."   >>$wb
     echo -e "   - If you wish to stop receiving this email ONLY on '$SADM_HOSTNAME' :"      >>$wb
     echo -e "       - Create an empty file name 'sadm_shutdown_noemail.txt' in '\$SADMIN/sys' directory." >>$wb
     echo -e "         - 'touch $SADM_SYS_DIR/sadm_shutdown_noemail.txt' "                   >>$wb
-    echo -e "\nHave a pleasant day !" >> $wb 
+    echo "----------"                                                                       >>$wb
 
+    echo -e "\nHave a pleasant day !" >> $wb
     # Send Info Email To Sysadmin
     if [[ -s "$SADM_ELOG" ]]                                            # If Error Log is not empty
         then cat "$wb" | $SADM_MUTT -s "$ws" "$maddr" -a "$SADM_LOG" -a "$SADM_ELOG" -- "$we"
