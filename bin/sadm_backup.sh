@@ -881,7 +881,7 @@ umount_nfs()
     umount "$LOCAL_MOUNT" >>$SADM_LOG 2>&1                              # Umount Just to make sure
     if [ $? -ne 0 ]                                                     # If Error trying to mount
         then sadm_write_err "[ ERROR ] Unmounting NFS Directory [$LOCAL_MOUNT]" 
-             sadm_write_err "  - Please check if the NFS server may be still available."
+             sadm_write_err "  - Please check if the NFS server is still available."
              return 1                                                   # End Function with error
         else sadm_write_log "  - NFS Directory [$LOCAL_MOUNT] unmounted successfully." 
     fi
