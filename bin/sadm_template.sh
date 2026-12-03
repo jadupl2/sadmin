@@ -40,6 +40,7 @@
 #@2026_10_01 template v00.02.00 Replace variable 'SADM_ALERT_REPEAT' in sadmin.cfg by 'SADM_ALERT_TTL'.
 #@2026_10_02 template v00.03.00 Add 'SADM_ALERT_GROUP_TYPE' = [M]ail, [N]tfy, [T]Texto/SMS, [S]lack.
 #@2026_10_02 template v00.03.00 Add 'SADM_ALERT_GROUP_MEMBERS' array,Member(s) of $SADM_ALERT_GROUP.
+#@2026_12_03 template v00.04.00 Add 'SADM_OSUPDATE_FLATPAK' and 'SADM_OSUPDATE_SNAP' variables.
 #---------------------------------------------------------------------------------------------------
 # Add trap to catch ^C and stop script gracefully.
 trap 'sadm_stop 1; exit 1' 2                                        
@@ -50,7 +51,7 @@ trap 'sadm_stop 1; exit 1' 2
 
                                                                                           
 # ---------   S T A R T   O F   S A D M I N   R E Q U I R E D   C O D E   S E C T I O N  -----------
-# v1.61 - Setup Global Variables and load the SADMIN standard library $SADMIN/lib/sadmlib_std.sh.
+# v1.62 - Setup Global Variables and load the SADMIN standard library $SADMIN/lib/sadmlib_std.sh.
 #       - To use SADMIN scripting tools, this section MUST be present near the top of your code.    
 #
 # Make sure environment variable 'SADMIN' is defined, if it's not, exit with error message.
@@ -74,7 +75,7 @@ export SADM_PN=$(basename "$0")                            # Script name(with ex
 export SADM_INST="${SADM_PN%.*}"                           # Script name(without extension)
 export SADM_TPID="$$"                                      # Script Process ID.
 
-export SADM_VER='00.02.00'                                 # Pgm. Version Number
+export SADM_VER='00.04.00'                                 # Pgm. Version Number
 export SADM_DESC="Describe what your program is doing."    # Short Desc. of your script.
 export SADM_ROOT_ONLY="N"                                  # Pgm. run only by root ? [Y] or [N]
 export SADM_SERVER_ONLY="N"                                # Pgm. run only on SADMIN server? [Y]/[N]
@@ -106,7 +107,7 @@ export SADM_OS_MAJORVER=$(sadm_get_osmajorversion)         # O/S Major Ver. No. 
 export SADM_SSH_CMD="${SADM_SSH} -qnp ${SADM_SSH_PORT} "   # SSH CMD to Access clients Systems
 
 # Variables Below Are Taken From SADMIN Configuration File (sadmin.cfg) when the Library is loaded.
-# You Can Overridde them On A Per Program Basis (If Needed).
+# You Can Overridde them for this script (If Needed).
 #export SADM_ALERT_TYPE=1                                   # 0=NoAlert 1=OnError 2=OnOK 3=Always
 #export SADM_ALERT_GROUP="default"                          # Error Group Define  (alert_group.json
 #export SADM_ALERT_GROUP_TYPE=""                            # [M]ail, [N]tfy, [T]Texto/SMS, [S]lack
@@ -117,6 +118,8 @@ export SADM_SSH_CMD="${SADM_SSH} -qnp ${SADM_SSH_PORT} "   # SSH CMD to Access c
 #export SADM_MAIL_ADDR="your_email@domain.com"              # Default is in $SADMIN/cfg/sadmin.cfg
 #export SADM_MAX_LOGLINE=0                                  # Nb of Lines to trim (0=NoTrim)
 #export SADM_MAX_RCHLINE=35                                 # Nb of Lines to trim (0=NoTrim)
+#export SADM_OSUPDATE_FLATPAK="N"                           # Flatpak Update by sadm_osupdate (Y/N)
+#export SADM_OSUPDATE_SNAP="N"                              # Snap Update by sadm_osupdate (Y/N)
 # -------------------  E N D   O F   S A D M I N   C O D E    S E C T I O N  -----------------------
 
 
