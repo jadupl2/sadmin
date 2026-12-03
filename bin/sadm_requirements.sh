@@ -57,7 +57,7 @@ trap 'sadm_stop 1; exit 1' 2                                            # INTERC
 
                                                                                           
 # ---------   S T A R T   O F   S A D M I N   R E Q U I R E D   C O D E   S E C T I O N  -----------
-# v1.61 - Setup Global Variables and load the SADMIN standard library $SADMIN/lib/sadmlib_std.sh.
+# v1.62 - Setup Global Variables and load the SADMIN standard library $SADMIN/lib/sadmlib_std.sh.
 #       - To use SADMIN scripting tools, this section MUST be present near the top of your code.    
 #
 # Make sure environment variable 'SADMIN' is defined, if it's not, exit with error message.
@@ -115,13 +115,17 @@ export SADM_SSH_CMD="${SADM_SSH} -qnp ${SADM_SSH_PORT} "   # SSH CMD to Access c
 # Variables Below Are Taken From SADMIN Configuration File (sadmin.cfg) when the Library is loaded.
 # You Can Overridde them On A Per Program Basis (If Needed).
 #export SADM_ALERT_TYPE=1                                   # 0=NoAlert 1=OnError 2=OnOK 3=Always
-#export SADM_ALERT_GROUP="default"                          # Error Group Define  (alert_group.cfg)
-#export SADM_WARNING_GROUP="default"                        # Warning Alert Group (alert_group.cfg)   
-#export SADM_INFO_GROUP="default"                           # Info Alert Group    (alert_group.cfg)
+#export SADM_ALERT_GROUP="default"                          # Error Group Define  (alert_group.json)
+#export SADM_ALERT_GROUP_TYPE=""                            # [M]ail, [N]tfy, [T]Texto/SMS, [S]lack
+#export SADM_ALERT_GROUP_MEMBERS=()                         # Array, Member(s) of $SADM_ALERT_GROUP
+#export SADM_WARNING_GROUP="default"                        # Warning Alert Group (alert_group.json)   
+#export SADM_INFO_GROUP="default"                           # Info Alert Group    (alert_group.json)
 #export SADM_ALERT_TTL=86400                                # Alert ignored after 86400 Sec = 24hrs
 #export SADM_MAIL_ADDR="your_email@domain.com"              # Default is in $SADMIN/cfg/sadmin.cfg
 #export SADM_MAX_LOGLINE=0                                  # Nb of Lines to trim (0=NoTrim)
 #export SADM_MAX_RCHLINE=35                                 # Nb of Lines to trim (0=NoTrim)
+#export SADM_OSUPDATE_FLATPAK="N"                           # Flatpak Update by sadm_osupdate (Y/N)
+#export SADM_OSUPDATE_SNAP="N"                              # Snap Update by sadm_osupdate (Y/N)
 # -------------------  E N D   O F   S A D M I N   C O D E    S E C T I O N  -----------------------
 
 
@@ -134,7 +138,7 @@ source "${SADMIN}/lib/sadmlib_os.sh"                                    # SADMIN
 #===================================================================================================
 # Scripts Variables 
 #===================================================================================================
-INSTREQ=0                                   ; export INSTREQ            # 0=DryRun 1=Install Missing
+INSTALL_MODE=0                              ; export INSTALL_MODE       # 0=Show only,1=Install Missing
 package_type="$(sadm_get_packagetype)"      ; export package_type       # System Pack Type (rpm,deb)
 #
 
@@ -160,28 +164,6 @@ show_usage()
     printf "\n  ${byellow}[-X]${reset}\t\tRemove the PID file & run script."
     printf "\n\n"
 }
-
-
-## --------------------------------------------------------------------------------------------------
-## On System that are running an O/S that is Part on the Debian Family, with update 'apt' cache.
-## --------------------------------------------------------------------------------------------------
-#sadm_refresh_apt_cache()
-#{
-#    sadm_write_log "${YELLOW}${BOLD}Download a fresh list of available software packages${NORMAL}"
-#    if [[ "$(sadm_get_packagetype)" == "deb" ]]                         # Only on Debian Family
-#        then sadm_write_log "   - Running 'apt update'"
-#             apt update >> $SADM_LOG 2>&1                               # Get Package List From Rep
-#             RC=$?                                                      # Save Exit Return Code
-#             if [[ "$RC" -eq 0 ]]                                       # atp cache was refresh OK
-#                 then msg="[ OK ] The 'apt' cache is now updated."      # Show user
-#                 else msg="[ ERROR ] When running 'apt update' we got some error(s)."
-#             fi
-#             sadm_write_log "$msg"
-#    fi 
-#    return $RC
-#}
-#
-
 
 
 
@@ -241,14 +223,21 @@ install_package()
 # sadm_is_package_available()
 # 
 # This function verify if a package name is available on the system.
-#   - It Determine the installation package type of current O/S (deb,rpm).
+#   - Can securely verify existence of a particular package. 
+#   - The package name specified must either have a '.deb' or a '.rpm' extension name. 
+#   - The package name must be specified without the extension.
+#   - It will check current O/S to determine if it is in Debian or a Redhat family O/S (deb,rpm).
 #
 # Parameter(s)  : 
-#   1) Name of the rpm package to verify (and install if option -i use).
-#       The name could be blank if no rpm package to install, but 2nd parameter must be specified.
-#   2) The name of the rpm package to verify (and install if option -i use)
-#       The name could be blank if no deb package to install, but 1st parameter must be specified.
-#   3) Optionnal name of the command that you need.
+#   1 $RPM_PACK (str) : Name of the 'rpm package' to verify existence and optionnaly install it (-i).
+#                       The name could be blank, if there no need to install any 'deb package', but
+#                       at least one of the 2 parameters must be specified.
+#
+#   2 $DEB_PACK (str) : Name of the 'deb package' to verify existence and optionnaly install it (-i).
+#                       The name could be blank, if there no need to install any 'deb package', but
+#                       at least one of the 2 parameters must be specified.
+#
+#   3 $CMD (str)      : Optionnal name of the command that you need.
 #
 # Return Value : 
 #   0 - If the Package exist 
@@ -272,7 +261,7 @@ sadm_is_package_available() {
     fi
 
     case "$package_type"  in
-        "rpm" ) if [[ "$RPM_PACK" == "" ]] ; then return 0 ; fi    
+        "rpm" ) if [[ "$RPM_PACK" == "" ]] ; then return 0 ; fi         # PackageName blank,return 0
                 result=$(rpm -q $RPM_PACK)                              # Query rpm DB
                 if [ $? -eq 0 ]                                         # Ok Package found
                     then if [[ "$SADM_QUIET" == 'Y' ]] ;then return 0 ;fi # If no action msg require
@@ -285,7 +274,7 @@ sadm_is_package_available() {
                 if [[ $SADM_QUIET == 'N' ]] 
                     then sadm_write_log "[ INFO ] Package '$RPM_PACK' is not installed." 
                 fi
-                if [ $INSTREQ -eq 1 ]                                   # -i option specify=install
+                if [ $INSTALL_MODE -eq 1 ]                                   # -i option specify=install
                     then install_package "$RPM_PACK" "$DEB_PACK"        # Go Install Package
                     else return 1                                       # Don't want to install RC=1
                 fi
@@ -316,7 +305,7 @@ sadm_is_package_available() {
                 if [[ $SADM_QUIET == 'N' ]] 
                     then sadm_write_log "[ INFO ] Package '$DEB_PACK' is not installed." 
                 fi
-                if [ $INSTREQ -eq 1 ]                                   # -i option specify=install
+                if [ $INSTALL_MODE -eq 1 ]                                   # -i option specify=install
                     then install_package "$RPM_PACK" "$DEB_PACK"        # Go Install Package
                     else return 1                                       # Don't want to install RC=1
                 fi
@@ -508,7 +497,7 @@ main_process()
     # If script is run from command line, ask user if want to continue (To avoid causing problem).
     # System is a Server=N or Client
     check_server='Y'                                                  
-    if [ $INSTREQ -eq 1 ]                                               # -i option specify=install
+    if [ $INSTALL_MODE -eq 1 ]                                               # -i option specify=install
         then sadm_write_log "${YELLOW}${BOLD}Installation of missing requirements for SADMIN client.${NORMAL}"
              sadm_ask "Do you want to also install the SADMIN server requirements"
              if [ $? -eq 0 ] ; then check_server ='N'  ; else check_server ='Y' ;  fi 
@@ -553,7 +542,7 @@ function cmd_options()
             h) show_usage                                               # Show Help Usage
                exit 0                                                   # Back to shell
                ;;
-            i) INSTREQ=1                                                # Install missing package
+            i) INSTALL_MODE=1                                                # Install missing package
                ;;                                                       # No stop after each page
             v) sadm_show_version                                        # Show Script Version Info
                exit 0                                                   # Back to shell
