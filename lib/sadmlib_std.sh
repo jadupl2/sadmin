@@ -1334,7 +1334,7 @@ sadm_trimfile() {
 sadm_get_command_path() {
     SADM_CMD=$1                                                         # Save Parameter received
     CMD_PATH=$(command -v ${SADM_CMD})                                  # Try to get cmd path
-    if [ "$?" -ne 0 ] ; then echo "" ; return 1 ; fi                    # command not found,return 1
+    if [ "$?" -ne 0 ] ; then echo "" ; return 1 ; fi                    # echo blank "" & return 1
     echo "$CMD_PATH"                                                    # echo the Command Path 
     return 0  
 }
