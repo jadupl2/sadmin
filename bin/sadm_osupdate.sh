@@ -69,6 +69,7 @@
 #@2026_10_18 osupdate v3.47.04 Change format of email when on Ubuntu they are kept-back packages.
 #@2026_11_01 osupdate v3.47.05 Add more verbose output when updating Flatpak 
 #@2026_11_05 osupdate v3.47.06 Add option '--refresh' to 'dnf -y update' to solve problem on some update.
+#@2026_12_03 osupdate v3.47.07 Fix problem when applying flatpak update.
 # --------------------------------------------------------------------------------------------------
 #set -x
 # dnf clean expire-cache && dnf makecache # Refresh cache in dnf5
@@ -77,7 +78,7 @@
 
                                                                                           
 # ---------   S T A R T   O F   S A D M I N   R E Q U I R E D   C O D E   S E C T I O N  -----------
-# v1.61 - Setup Global Variables and load the SADMIN standard library $SADMIN/lib/sadmlib_std.sh.
+# v1.62 - Setup Global Variables and load the SADMIN standard library $SADMIN/lib/sadmlib_std.sh.
 #       - To use SADMIN scripting tools, this section MUST be present near the top of your code.    
 #
 # Make sure environment variable 'SADMIN' is defined, if it's not, exit with error message.
@@ -101,7 +102,7 @@ export SADM_EXIT_CODE=0                                    # Pgm. Default Exit C
 export SADM_PN=$(basename "$0")                            # Script name(with extension)
 export SADM_INST="${SADM_PN%.*}"                           # Script name(without extension)
 
-export SADM_VER='3.47.06'                                  # Your Current Script Version
+export SADM_VER='3.47.07'                                  # Your Current Script Version
 export SADM_DESC="Script is used to perform an O/S update on the system"
 export SADM_ROOT_ONLY="Y"                                  # Run only by root ? [Y] or [N]
 export SADM_SERVER_ONLY="N"                                # Run only on SADMIN server? [Y] or [N]
@@ -142,6 +143,8 @@ export SADM_SSH_CMD="${SADM_SSH} -qnp ${SADM_SSH_PORT} "   # SSH CMD to Access S
 #export SADM_MAIL_ADDR="your_email@domain.com"              # Send email to...default in sadmin.cfg
 #export SADM_MAX_LOGLINE=400                                # Nb of Lines to trim (0=NoTrim)
 #export SADM_MAX_RCHLINE=35                                 # Nb of Lines to trim (0=NoTrim)
+#export SADM_OSUPDATE_FLATPAK="N"                           # Flatpak Update by sadm_osupdate (Y/N)
+#export SADM_OSUPDATE_SNAP="N"                              # Snap Update by sadm_osupdate (Y/N)
 # -------------------  E N D   O F   S A D M I N   C O D E    S E C T I O N  -----------------------
 
 
@@ -443,31 +446,23 @@ run_apt()
 # --------------------------------------------------------------------------------------------------
 update_flatpak()
 {
-    sadm_write_log " "
-    sadm_write_log "-----" 
-    sadm_write_log "Flatpak update : "
-    rc=0                                                                # Function return code      
-
-    # Check if flatpak program is installed on the system.
-    FLATPAK_PATH=$(sadm_get_command_path "flatpak" >/dev/null)          # Get full path of flatpak
-    if [ $? -ne 0 ]                                                     # If not found
-       then sadm_write_log "[ INFO ] Flatpak not installed on the system."
-            return 1
-    fi 
-
     # If 'SADM_OSUPDATE_FLATPAK' is set to 'N' in $SADMIN/cfg/sadmin.cfg 
     if [[ "$SADM_OSUPDATE_FLATPAK" == "N" ]] 
-       then sadm_write_log "[ OK ] You opted to not update flatpak packages 'SADM_OSUPDATE_FLATPAK=N'."
+       then sadm_write_log "[ OK ] Flatpak update skipped 'SADM_OSUPDATE_FLATPAK=N'."
             return 0 
     fi
 
-    
-#    flatpak remote-ls --updates | tee -a >> $SADM_LOG 2>&1 
-#    flatpak remote-ls --updates 
-#    'n\n' 2>/dev/null | flatpak update | grep -Eo "^[\ ]*[0-9]+\..*" --color=none # List of Update
-#    'n\n' 2>/dev/null | flatpak update | grep -Eo "^[\ ]*[0-9]+\." | wc -l  # Update Number
+    sadm_write_log " "
+    sadm_write_log "-----" 
+    sadm_write_log "Flatpak update Activated ('SADM_OSUPDATE_FLATPAK=Y') :"
+    rc=0                                                                # Function return code     
 
-
+    # Check if flatpak program is installed on the system.
+    FLATPAK_PATH=$(sadm_get_command_path "flatpak")                     # Get full path of flatpak
+    if [ $? -ne 0 ]                                                     # If not found
+       then sadm_write_log "[ WARNMING ] But Flatpak not installed on this system."
+            return 1
+    fi 
 
     # Check if flatpak is executable on this system, if ok run flatpak update command.
     #flatpak -y update >> $SADM_LOG 2>&1 
@@ -486,26 +481,25 @@ update_flatpak()
 # --------------------------------------------------------------------------------------------------
 update_snap()
 {
-    sadm_write_log " "
-    sadm_write_log "-----" 
-    sadm_write_log "Snap update : "
-    rc=0                                                                # Function return code      
-
-    # Check if snap program is installed on the system.
-    SNAP_PATH=$(sadm_get_command_path "snap" >/dev/null)          # Get full path of snap
-    if [ $? -ne 0 ]                                                     # If not found
-       then sadm_write_log "[ INFO ] Snap not installed on the system."
-            return 0
-       else sadm_write_log "[ OK ] Snap is installed on the system."
-    fi 
-
     # If 'SADM_OSUPDATE_SNAP' is set to 'N' in $SADMIN/cfg/sadmin.cfg 
     if [[ "$SADM_OSUPDATE_SNAP" == "N" ]] 
-       then sadm_write_log "[ OK ] You opted to not update any snap packages."
+       then sadm_write_log "[ OK ] Snap update skipped 'SADM_OSUPDATE_SNAP=N'."
             return 0 
        else sadm_write_log "[ OK ] You opted to update snap packages ('SADM_OSUPDATE_SNAP'='Y')."
     fi
 
+    sadm_write_log " "
+    sadm_write_log "-----" 
+    sadm_write_log "Snap update ('SADM_OSUPDATE_SNAP=Y') : "
+    rc=0      
+
+
+    # Check if snap program is installed on the system.
+    SNAP_PATH=$(sadm_get_command_path "snap")                           # Get full path of snap
+    if [ $? -ne 0 ]                                                     # If not found
+       then sadm_write_log "[ WARNMING ] But 'snap' not installed on this system."
+            return 1
+    fi 
 
     # Check if snap is executable on this system, if ok run snap update command.
     #snap -y update >> $SADM_LOG 2>&1 
