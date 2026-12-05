@@ -3,5 +3,5 @@
 # ----------------------------------------------------------------------------
 This is SADMIN main user password.
     - This will set the user password and will force user to change it on first login.
-    - Password is not displayed while your enter it.
+    - Password is not displayed while you enter it.
     - Write down this password, you will need it when you use this account.
