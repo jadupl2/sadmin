@@ -493,8 +493,8 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
     hcron.write ("Be aware that this file could be change or replace by future version of 'SADMIN'.\n")
     hcron.write ("# Please don't edit manually, SADMIN Tools generated file\n")
     hcron.write ("# \n")
-    hcron.write ("PATH=%s\n" % (os.environ["PATH"]))
     hcron.write ("SADMIN=%s\n" % (sroot))
+    hcron.write ("PATH=%s\n" % (os.environ["PATH"]))
     hcron.write ("# " + '\n')
     hcron.write ("# Min, Hrs, Date, Mth, Day, User, Script\n")
     hcron.write ("# Day 0=Sun 1=Mon 2=Tue 3=Wed 4=Thu 5=Fri 6=Sat\n")
@@ -520,7 +520,7 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
         hcron.write ("# " + '\n')
         hcron.write ("# " + '\n')
     else:
-        hcron.write ("# " + '\n')
+        #hcron.write ("# " + '\n')
         hcron.write ("# Run SADMIN System Monitoring every 5 minutes\n")
         hcron.write ("*/5 * * * * %s %s %s\n"  % (wuser,cscript,clog))
         hcron.write ("# " + '\n')
@@ -689,37 +689,36 @@ def update_server_crontab_file(logfile,sroot,wostype,wuser) :
 # install_cfg2html() 
 # Make sure cfg2html is installed, if not then install it from $SADMIN/setup/pkg directory.
 #===================================================================================================
-def install_cfg2html(lpacktype,sosname,logfile) :
+def install_cfg2html(lpacktype,sosname,logfile,sroot) :
 
     # Validate package type - Only rpm & deb Supported
     if ((lpacktype != "deb") and (lpacktype != "rpm")):                 # Only rpm & deb Supported 
-        writelog ("Package type invalid (%s)" % (lpacktype),'bold')     # Advise User UnSupported
+        writelog ("[ ERROR ] Package type invalid (%s)" % (lpacktype),'bold')     # Advise User 
         return (False)                                                  # Return False to caller
 
-    writelog("Checking for cfh2html command ... ","nonl")
     if (locate_command ("cfg2html") != "") :                            # Check if cfg2html install
-        writelog("cfg2html is already installed.")
+        writelog("[ OK ] cfg2html is already installed.")
         return (True)                                                   # Return True to caller)
 
     if (lpacktype == "deb"):                                            # Is Debian Style Package
-        cmd =  "apt-get -y $SADMIN/pkg/cfg2html.deb >> %s  2>&1" % (logfile) 
-        writelog ("Running $cmd ...","nonl")                            # Show what we are running
+        cmd =  "apt-get -y %s/pkg/cfg2html.deb >> %s  2>&1" % (sroot,logfile) 
+        #writelog ("Running %s ..." % (cmd),"nonl")                      # Show what we are running
         (ccode, cstdout, cstderr) = oscommand(cmd)                      # Run the apt-get command
         if (ccode == 0) :                                               # If command went ok
-            writelog (" Done ")                                         # Print DOne
+            writelog ("[ OK ] cfg2html installed.")                     # Advise user
             return (True)                                               # Return True to caller
         else:                                                           # If we had error 
-            writelog ("Error Code is %d" % (ccode))                     # Advise user of error     
+            writelog ("[ ERROR ] Code is %d" % (ccode))                 # Advise user of error     
         
     if (lpacktype == "rpm"):                                            # Is RPM Style Package
-        cmd =  "dnf install -y $SADMIN/pkg/cfg2html.rpm >> %s  2>&1" % (logfile) 
-        writelog ("Running $cmd ...","nonl")                            # Show what we are running
+        cmd =  "dnf install -y %s/pkg/cfg2html.rpm >> %s  2>&1" % (sroot,logfile) 
+        #writelog ("Running %s ..." % (cmd),"nonl")                      # Show what we are running
         (ccode, cstdout, cstderr) = oscommand(cmd)                      # Run the dnf command
         if (ccode == 0) :                                               # If command went ok
-            writelog (" Done ")                                         # Print DOne
+            writelog ("[ OK ] cfg2html installed.")                     # Advise user
             return (True)                                               # Return True to caller
         else:                                                           # If we had error 
-            writelog ("Error Code is %d" % (ccode))                     # Advise user of error 
+            writelog ("[ ERROR ] Code is %d" % (ccode))                 # Advise user of error 
  
     return (False)                                                      # Return False to caller
 
@@ -757,9 +756,9 @@ def update_sudo_file(sroot,logfile,wuser) :
         writelog("Could not adjust 'sudo' configuration")               # Sudo file not updated
         sys.exit(1) 
     hsudo.write ('\nDefaults  !requiretty')                             # Session don't require tty
-    hsudo.write ('\nDefaults  env_keep += %s' % (wuser))                # Keep Env. Var. SADMIN 
+    hsudo.write ('\nDefaults  env_keep += SADMIN')                      # Keep Env. Var. SADMIN 
     hsudo.write ("\n%s ALL=(ALL) NOPASSWD: ALL\n" % (wuser))            # No Passwd for SADMIN User
-    hsudo.write ("\nDefaults secure_path='/usr/local/bin:/usr/sbin:/usr/bin::%s/bin:%s/usr/bin'" % (sroot,sroot))
+    hsudo.write ("\nDefaults secure_path='/usr/local/bin:/usr/sbin:/usr/bin:%s/bin:%s/usr/bin'" % (sroot,sroot))
     hsudo.write ("\n")
     hsudo.close()                                                       # Close SADMIN sudo  file
 
@@ -1886,34 +1885,34 @@ def create_sadmin_config_file(sroot,sostype):
 #
 def update_alert_group_default(sroot,semail):
     """
-    Create $SADMIN/alert_group.cfg from $SADMIN/cfg/.alert_group.cfg template file
+    Create $SADMIN/alert_group.json from $SADMIN/cfg/.alert_group.json template file
     Change the email address of 'mail_sysadmin' group to sysadmin entered previously.
     Arguments:
     sroot  {[string]}   --  [SADMIN root install directory]
     semail {[string]}   --  [Sysadmin email Address]
     """    
 
-    winput  = "%s/cfg/.alert_group.cfg" % (sroot)                       # AlertGroup Base Def. File
-    woutput = "%s/cfg/alert_group.cfg" % (sroot)                        # AlertGroup New Default File
+    winput  = "%s/cfg/.alert_group.json" % (sroot)                       # AlertGroup Base Def. File
+    woutput = "%s/cfg/alert_group.json" % (sroot)                        # AlertGroup New Default File
     if (DEBUG) :
         writelog ("In update_alert_group_default - Setting Email to %s \n" % (semail))
         writelog ("\nwinput=%s\nwoutput=%s" % (winput,woutput))
 
     fi = open(winput,'r')                                               # Open Base AlertGroup File
     fo = open(woutput,'w')                                              # AlertGroup New Default File
-    cline = "mail_sysadmin       m   %s\n" % (semail)                   # Line to Insert in AlertGrp
+    #cline = "mail_sysadmin       m   %s\n" % (semail)                   # Line to Insert in AlertGrp
 
     # Replace Line Starting with default with a new one with sysadmin email.
     lineNotFound=True                                                   # 'mail_sysadmin' != in file
     for line in fi:                                                     # Read sadmin.cfg until EOF
-        if line.startswith("%s" % ('mail_sysadmin')) :                  # 'mail_sysadmin' at BOL ?
-           line = "%s" % (cline)                                        # Change Line with new one
-           lineNotFound=False                                           # Line was found in file
+#        if line.startswith("%s" % ('mail_sysadmin')) :                  # 'mail_sysadmin' at BOL ?
+#           line = "%s" % (cline)                                        # Change Line with new one
+#           lineNotFound=False                                           # Line was found in file
         fo.write (line)                                                 # Write line to output file
     fi.close()                                                          # File read now close it
-    if (lineNotFound) :                                                 # Line wasn't found in file
-        line = "%s\n" % (cline)                                         # Add needed line
-        fo.write (line)                                                 # Write 'SNAME = semail Line
+#    if (lineNotFound) :                                                 # Line wasn't found in file
+#        line = "%s\n" % (cline)                                         # Add needed line
+#        fo.write (line)                                                 # Write 'SNAME = semail Line
     fo.close()                                                          # Close the output file
 
 
@@ -2125,7 +2124,7 @@ def accept_field(sroot,sname,sdefault,sprompt,stype="A",smin=0,smax=3):
 # Setup postfix configuration (/etc/postfix/main.cf)
 #===================================================================================================
 #
-def setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,sosname):
+def setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,sosname,wdomain):
 
     if wostype != "LINUX" : return                                      # Configure Only on Linux
 
@@ -2152,8 +2151,6 @@ def setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,s
     # Update lines in main.cf
     #update_postfix_cf(sroot,"inet_interfaces","\$myhostname,localhost")
     
-    # myhostname FQDN
-    update_postfix_cf(sroot,"myhostname","$(hostname)")
     update_postfix_cf(sroot,"smtp_use_tls","yes")
     update_postfix_cf(sroot,"smtp_sasl_auth_enable","yes")
     update_postfix_cf(sroot,"smtp_sasl_security_options","noanonymous")
@@ -2162,13 +2159,13 @@ def setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,s
     update_postfix_cf(sroot,"relayhost",relayhost)
 
     # myhostname FQDN
-    update_postfix_cf(sroot,"myhostname","$(hostname)") 
+    update_postfix_cf(sroot,"myhostname",socket.gethostname().split('.')[0]) 
 
     # Limit Protocol to IPv4 only, since Gmail doesn't support IPv6 yet.
     update_postfix_cf(sroot,"inet_protocols","ipv4")
 
     # Domain name
-    update_postfix_cf(sroot,"mydomain","$(sadm_get_domainname)")
+    update_postfix_cf(sroot,"mydomain",wdomain)
     
     # Ethernet interfaces
     update_postfix_cf(sroot,"inet_interfaces","localhost") 
@@ -2181,7 +2178,7 @@ def setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,s
     update_postfix_cf(sroot,"smtp_tls_security_level","encrypt")
 
     # myorigin = Domain
-    update_postfix_cf(sroot,"myorigin","$(sadm_get_domainname)")
+    #update_postfix_cf(sroot,"myorigin",wdomain)
 
     if (packtype == "deb") : 
         update_postfix_cf(sroot,"smtp_tls_CAfile","/etc/ssl/certs/ca-certificates.crt")
@@ -2385,12 +2382,12 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
             continue 
         break
     writelog(" ")
-    setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,sosname) 
+    setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,sosname,wcfg_domain) 
 
     # Accept the maximum number of lines we want in every log produce
-    sdefault = 0                                                        # 0= nolimit 
+    sdefault = 400                                                      # 0= nolimit 
     sprompt  = "Maximum number of lines in LOG files"                   # Prompt for Answer
-    wcfg_max_logline = accept_field(sroot,"SADM_MAX_LOGLINE",sdefault,sprompt,"I",1,10000)
+    wcfg_max_logline = accept_field(sroot,"SADM_MAX_LOGLINE",sdefault,sprompt,"I",0,10000)
     update_sadmin_cfg(sroot,"SADM_MAX_LOGLINE",wcfg_max_logline)        # Update Value in sadmin.cfg
 
     # Accept the maximum number of lines we want in every RCH file produce
@@ -2777,7 +2774,7 @@ def mainflow(sroot):
     satisfy_requirement('C',sroot,packtype,logfile,sosname,sosver,sosbits,sosarch) 
     
     # Install cfg2html is not already install  
-    install_cfg2html(packtype,sosname,logfile)                         # Install pymysql module
+    install_cfg2html(packtype,sosname,logfile,sroot)                    # Install cfg2html
 
     # Create SADMIN user sudo file
     update_sudo_file(sroot,logfile,uuser)                               # Create User sudo file
