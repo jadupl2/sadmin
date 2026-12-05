@@ -82,6 +82,7 @@
 #@2024_06_29 install v3.37 Domain Name was not set correctly in some situation.
 #@2024_07_09 install v3.38 Minor change to log
 #@2024_09_02 install v3.39 Some screen output were not included in the log.
+#@2026_12_05 install v3.40 Minor change mainly comments
 # --------------------------------------------------------------------------------------------------
 trap 'echo "Process Aborted ..." ; exit 1' 2                            # INTERCEPT The Control-C
 #set -x
@@ -91,7 +92,7 @@ trap 'echo "Process Aborted ..." ; exit 1' 2                            # INTERC
 # Script environment variables
 #===================================================================================================
 export DEBUG_LEVEL=0                                                    # 0=NoDebug Higher=+Verbose
-export SADM_VER='3.39'                                                  # Your Script Version
+export SADM_VER='3.40'                                                  # Your Script Version
 export SADM_PN="${0##*/}"                                               # Script name
 export SADM_HOSTNAME=$(hostname -s)                                     # Current Host name
 export SADM_INST=$(echo "$SADM_PN" |cut -d'.' -f1)                      # Script name without ext.
@@ -457,7 +458,7 @@ check_host_command()
               fi 
     fi 
     if [ "$SADM_PACKTYPE" = "deb" ] 
-        then printf "\n   - Running 'apt -y install bind9-host'"| tee -a $SLOG
+        then printf "     - Running 'apt -y install bind9-host'"| tee -a $SLOG
              apt update >> $SLOG 2>&1
              apt -y install bind9-host >>$SLOG 2>&1
     fi 
@@ -693,7 +694,7 @@ EOF
     if [ "$SADM_PACKTYPE" = "rpm" ] ; then check_selinux ; fi
 
     # Proceed with Main Setup Script
-    printf "\nNow that all basic requirements are met ..."  | tee -a $SLOG
-    printf "\nWe can now proceed with main setup program ($SCRIPT)"  | tee -a $SLOG
-    printf "\n---------------------------------------------------------------\n\n\n"  | tee -a $SLOG
+    printf "\nNow that all installation basic requirements are met ..."  | tee -a $SLOG
+    printf "\nWe can now proceed with main setup program ($SCRIPT)"      | tee -a $SLOG
+    printf "\n---------------------------------------------------------------------------\n\n"| tee -a $SLOG
     $SCRIPT 
