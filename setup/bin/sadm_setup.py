@@ -140,6 +140,7 @@
 #@2025_05_07 install v4.08 Add & change some commenta in update_server_crontab_file
 #@2026_11_16 install v4.09 Add 'jq' installation , if not installed
 #@2026_11_19 install v4.10 Correct error 'NameError: name 'now' is not defined. at line 491.
+#@2026_12_05 install v4.11 Add function 'install_cfg2html()' & Update postfix configuration.
 # ==================================================================================================
 #
 # The following modules are needed by SADMIN Tools and they all come with Standard Python 3
@@ -159,7 +160,7 @@ except ImportError as e:
 #===================================================================================================
 #                             Local Variables used by this script
 #===================================================================================================
-sver                = "4.10"                                            # Setup Version Number
+sver                = "4.11"                                            # Setup Version Number
 pn                  = os.path.basename(sys.argv[0])                     # Program name
 inst                = os.path.basename(sys.argv[0]).split('.')[0]       # Pgm name without Ext
 phostname           = platform.node().split('.')[0].strip()             # Get current hostname
@@ -489,7 +490,7 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
     hcron.write ("# SADMIN Client Crontab File %s\n" % (sver))
     hcron.write ("# %s " % datetime.datetime.now().strftime("Y/%m/%d %H:%M:%S") + "\n")
     hcron.write ("# \n")
-    hcron.write ("Be aware that this file could be change or replace by new version of 'SADMIN'.\n")
+    hcron.write ("Be aware that this file could be change or replace by future version of 'SADMIN'.\n")
     hcron.write ("# Please don't edit manually, SADMIN Tools generated file\n")
     hcron.write ("# \n")
     hcron.write ("PATH=%s\n" % (os.environ["PATH"]))
@@ -501,11 +502,11 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
     hcron.write ("# Every 30 Min, this script make sure the 'nmon' performance collector is running.\n")
     hcron.write ("*/30 * * * *  %s sudo ${SADMIN}/bin/sadm_nmon_watcher.py > /dev/null 2>&1\n" % (wuser))
     hcron.write ("# " + '\n')
-    hcron.write ("# sadm_client_sunset.sh, run these four scripts in sequence, just before midnight every day:\n")
-    hcron.write ("# (1) sadm_client_housekeeping.sh (Make sure files in $SADMIN have proper owner:group & permission)\n")
-    hcron.write ("# (2) sadm_dr_savefs.sh (Save lvm filesystems metadata to recreate them easily in Disaster Recovery)\n")
-    hcron.write ("# (3) sadm_create_cfg2html.sh (Run cfg2html tool - Produce system configuration web page).\n")
-    hcron.write ("# (4) sadm_create_sysinfo.sh (Collect hardware & software info of system to update SADMIN database).\n")
+    hcron.write ("# sadm_client_sunset.sh, run these 4 scripts in sequence, just before midnight every day:\n")
+    hcron.write ("#   (1) sadm_client_housekeeping.sh (Make sure files in $SADMIN have proper owner:group & permission)\n")
+    hcron.write ("#   (2) sadm_dr_savefs.sh (Save lvm filesystems metadata to recreate them easily in Disaster Recovery)\n")
+    hcron.write ("#   (3) sadm_create_cfg2html.sh (Run cfg2html tool - Produce system information on web page).\n")
+    hcron.write ("#   (4) sadm_create_sysinfo.sh (Collect hardware & software info of system to update SADMIN database).\n")
     hcron.write ("23 23 * * *  %s sudo ${SADMIN}/bin/sadm_client_sunset.sh > /dev/null 2>&1\n" % (wuser))
     hcron.write ("# " + '\n')
 
@@ -526,7 +527,7 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
     hcron.close()                                                       # Close SADMIN Crontab file
 
     # Change Client Crontab file permission to 644
-    cmd = "chmod 600 %s" % (ccron_file)                                 # chmod 644 on ccron_file
+    cmd = "chmod 644 %s" % (ccron_file)                                 # chmod 644 on ccron_file
     ccode,cstdout,cstderr = oscommand(cmd)                              # Execute chmod on ccron_file
     if (ccode == 0):                                                    # If chmod went ok
         writelog( "  - Client Crontab Permission changed successfully") # Show success
@@ -552,7 +553,6 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
     #for line in hcron:                                                  # Read sadm_client cron
     #    writelog (line)                                                 # Write line to output file
     #hcron.close()
-
     return()                                                            # Return Cmd Path
 
 
@@ -561,7 +561,7 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
 #===================================================================================================
 def update_server_crontab_file(logfile,sroot,wostype,wuser) :
 
-    # Setup crontab on Linux 
+    # Setup crontab file on Linux 
     if wostype == "LINUX" :                                             # Under Linux
         ccron_file = "/etc/cron.d/sadm_server"                          # Server Crontab File Name
         if not os.path.exists("/etc/cron.d") :                          # Test if Dir. Exist
@@ -633,35 +633,29 @@ def update_server_crontab_file(logfile,sroot,wostype,wuser) :
     #
     cscript="sudo ${SADMIN}/bin/sadm_server_sunrise.sh >/dev/null 2>&1"
     hcron.write ("#\n")
-    hcron.write ("# Every day early in the morning the sunrise script is started.\n")
-    hcron.write ("# This script collect information and performance data from active clients.\n")
-    hcron.write ("# The SADMIN database is then updated with the latest data (Default is 5:08 am).\n")
-    hcron.write ("08 05 * * * %s %s\n" % (wuser,cscript))
-    #
-    # Report email is now depreciated.
-    #cscript="sudo ${SADMIN}/bin/sadm_daily_report.sh >/dev/null 2>&1"
-    #hcron.write ("#\n")
-    #hcron.write ("# Daily SADMIN Report by Email\n")
-    #hcron.write ("07 07 * * * %s %s\n" % (wuser,cscript))    
-    #hcron.write ("#\n")
+    hcron.write ("# Each day early in the morning the sunrise script is executed.\n")
+    hcron.write ("# The script collect information and performance data from active clients.\n")
+    hcron.write ("# The SADMIN database is then updated with the latest data.\n")
+    hcron.write ("08 06 * * * %s %s\n" % (wuser,cscript))
     #
     cscript="sudo ${SADMIN}/bin/sadm_push_sadmin.sh >/dev/null 2>&1"
     hcron.write ("\n")
-    hcron.write ("# Optional daily push of $SADMIN server version to all actives clients.\n")
-    hcron.write ("# Good way to update version on some or all SADMIN clients.\n")
-    hcron.write ("# Will not erase any of your data or configuration files.\n")
+    hcron.write ("# Optional, daily push of $SADMIN server version to all actives clients.\n")
+    hcron.write ("# Good way to update version on some or all SADMIN active clients.\n")
+    hcron.write ("# Will not erase or change any of your data or configuration files.\n")
     hcron.write ("# - It exclude some files in $SADMIN/cfg :\n")
-    hcron.write ("#     .gmpw,.dbpass,sadmin.cfg,*.smon,sadmin_client.cfg,\n")
-    hcron.write ("#     backup_exclude.txt,backup_list.txt,rear_exclude.txt,alert_archive.txt\n")
+    hcron.write ("#    - .gmpw,.dbpass,sadmin.cfg,*.smon,sadmin_client.cfg,\n")
+    hcron.write ("#    -  backup_exclude.txt,backup_list.txt,rear_exclude.txt,alert_archive.txt\n")
     hcron.write ("# OPTIONS: \n")
-    hcron.write ("# -n Copy SADMIN version to the host name you specify\n")
+    hcron.write ("# -n Copy SADMIN version to the host name you specify.\n")
     hcron.write ("# -c Copy $SADMIN/cfg/sadmin_client.cfg to active sadmin clients.\n")
     hcron.write ("#    Use it if you wish to have the same sadmin.cfg on all active clients.\n")
     hcron.write ("#    - First it copy $SADMIN/cfg/sadmin.cfg to $SADMIN/cfg/sadmin_client.cfg.\n") 
     hcron.write ("#    - Secondly it change the 'SADM_HOST_TYPE' variable to 'C' afterward.")
     hcron.write ("#    - Then it copy $SADMIN/cfg/sadmin_client.cfg to active clients replacing their 'sadmin.cfg'.\n")
     hcron.write ("# -s Copy $SADMIN/sys (startup & shutdown scripts) to active sadmin clients.\n")
-    hcron.write ("# -u Copy $SADMIN/(usr/bin,usr/lib,usr/cfg) to active sadmin clients.\n")
+    hcron.write ("#    If you want to have the same (startup & shutdown) to active sadmin clients.\n")
+    hcron.write ("# -u Copy $SADMIN/usr) to active sadmin clients.\n")
     hcron.write ("#10 22 * * * %s %s\n" % (wuser,cscript))
     hcron.write ("#\n")
     #
@@ -691,62 +685,43 @@ def update_server_crontab_file(logfile,sroot,wostype,wuser) :
 
 
 #===================================================================================================
-# Install Python MySQL module Based on current System
-# python3-PyMySQL
+# 
+# install_cfg2html() 
+# Make sure cfg2html is installed, if not then install it from $SADMIN/setup/pkg directory.
 #===================================================================================================
-def special_install(lpacktype,sosname,logfile) :
+def install_cfg2html(lpacktype,sosname,logfile) :
 
+    # Validate package type - Only rpm & deb Supported
     if ((lpacktype != "deb") and (lpacktype != "rpm")):                 # Only rpm & deb Supported 
         writelog ("Package type invalid (%s)" % (lpacktype),'bold')     # Advise User UnSupported
         return (False)                                                  # Return False to caller
 
-    # INSTALL PIP3 - IF 'pip3' ISN'T PRESENT ON SYSTEM (Installed by Default on RHEL/CentOS 8) -----
-    writelog("Checking for python pip3 command ... ","nonl")
-    if (locate_command('pip3') == "") :                                 # If pip3 command not found
-        writelog("Installing python3 pip3")                             # Inform User - install pip3
-        if (lpacktype == "deb"):                                        # Is Debian Style Package
-            cmd =  "apt-get -y update >> %s 2>&1" % (logfile)           # Build Refresh Pack Cmd
-            writelog ("Running apt-get -y update...","nonl")            # Show what we are running
-            (ccode, cstdout, cstderr) = oscommand(cmd)                  # Run the apt-get command
-            if (ccode == 0) :                                           # If command went ok
-                writelog (" Done ")                                     # Print DOne
-            else:                                                       # If we had error 
-                writelog ("Error Code is %d" % (ccode))                 # Advise user of error     
-            writelog ('Installing python3-pip',"nonl")                  # Show User Pkg Installing
-            icmd = "DEBIAN_FRONTEND=noninteractive "                    # No Prompt While installing
-            icmd += "apt-get -y install python3-pip >>%s 2>&1" % (logfile)
-        else:                                                           # 
-            if (sosname != "FEDORA"):                                   # On Redhat/CentOS
-                writelog('Installing python34-pip from EPEL ... ',"nonl") # Need Help of EPEL Repo
-                icmd = "yum install --enablerepo=epel -y python3-pip >>%s 2>&1" % (logfile)
-            else:                                                       # On Fedora
-                writelog ('Installing python3-pip ... ',"nonl")         # Inform User Pkg installing
-                icmd="dnf install -y python3-pip >>%s 2>&1" % (logfile) # Fedora pip3 install cmd
+    writelog("Checking for cfh2html command ... ","nonl")
+    if (locate_command ("cfg2html") != "") :                            # Check if cfg2html install
+        writelog("cfg2html is already installed.")
+        return (True)                                                   # Return True to caller)
 
-        # Install pip3 command 
-        if (DEBUG): writelog (icmd)                                     # Inform User Pkg installing
-        ccode, cstdout, cstderr = oscommand(icmd)                       # Run Install Cmd for pip3
-        if (ccode == 0) :                                               # If no problem installing
-            writelog (" Done ")                                         # Show user it is done
-        else:                                                           # If error while installing
-            writelog("Error Code is %d - See log %s" % (ccode,logfile),'bold') # Show Err & Logname
-            writelog ("stdout=%s stderr=%s" % (cstdout,cstderr))
-    else:
-        writelog("Done")
-
-# On Ubuntu apt install python3-pymysql
-
-    # Install pymysql python3 module using pip3
-    writelog ("Installing python3 PyMySQL module (pip3 install PyMySQL) ... ","nonl") 
-    cmd = "pip3 install PyMySQL"                                        # Command to execute
-    ccode,cstdout,cstderr = oscommand(cmd)                              # Execute Command 
-    if (ccode == 0):                                                    # If install went ok
-        writelog( " Done ")                                             # Show success to user
-    else:                                                               # Did not went well
-        writelog ("Problem Installing PyMysql Python module")           # Had an error on cmd
-        writelog ("%s - %s" % (cstdout,cstderr))                        # Write stdout & stderr
-
-    return()                                                            # Return Cmd Path
+    if (lpacktype == "deb"):                                            # Is Debian Style Package
+        cmd =  "apt-get -y $SADMIN/pkg/cfg2html.deb >> %s  2>&1" % (logfile) 
+        writelog ("Running $cmd ...","nonl")                            # Show what we are running
+        (ccode, cstdout, cstderr) = oscommand(cmd)                      # Run the apt-get command
+        if (ccode == 0) :                                               # If command went ok
+            writelog (" Done ")                                         # Print DOne
+            return (True)                                               # Return True to caller
+        else:                                                           # If we had error 
+            writelog ("Error Code is %d" % (ccode))                     # Advise user of error     
+        
+    if (lpacktype == "rpm"):                                            # Is RPM Style Package
+        cmd =  "dnf install -y $SADMIN/pkg/cfg2html.rpm >> %s  2>&1" % (logfile) 
+        writelog ("Running $cmd ...","nonl")                            # Show what we are running
+        (ccode, cstdout, cstderr) = oscommand(cmd)                      # Run the dnf command
+        if (ccode == 0) :                                               # If command went ok
+            writelog (" Done ")                                         # Print DOne
+            return (True)                                               # Return True to caller
+        else:                                                           # If we had error 
+            writelog ("Error Code is %d" % (ccode))                     # Advise user of error 
+ 
+    return (False)                                                      # Return False to caller
 
 
 
@@ -782,9 +757,9 @@ def update_sudo_file(sroot,logfile,wuser) :
         writelog("Could not adjust 'sudo' configuration")               # Sudo file not updated
         sys.exit(1) 
     hsudo.write ('\nDefaults  !requiretty')                             # Session don't require tty
-    hsudo.write ('\nDefaults  env_keep += "SADMIN"')                    # Keep Env. Var. SADMIN 
+    hsudo.write ('\nDefaults  env_keep += %s' % (wuser))                # Keep Env. Var. SADMIN 
     hsudo.write ("\n%s ALL=(ALL) NOPASSWD: ALL\n" % (wuser))            # No Passwd for SADMIN User
-    hsudo.write ("\nDefaults secure_path='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:%s/bin:%s/usr/bin'" % (sroot,sroot))
+    hsudo.write ("\nDefaults secure_path='/usr/local/bin:/usr/sbin:/usr/bin::%s/bin:%s/usr/bin'" % (sroot,sroot))
     hsudo.write ("\n")
     hsudo.close()                                                       # Close SADMIN sudo  file
 
@@ -2159,12 +2134,13 @@ def setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,s
     if (locate_command('dpkg')  != "") : packtype="deb"                 # is deb command on system ?
 
     # Make sure postfix is installed
-    needed_packages="postfix"
     writelog("Configuring postfix ...")
     if (packtype == "deb") :                                            # If Package type is '.deb'
+        needed_packages="postfix libsasl2-modules ca-certificates"
         icmd = "DEBIAN_FRONTEND=noninteractive "                        # No Prompt While installing
         icmd += "apt -y install %s >>%s 2>&1" % (needed_packages,'/dev/null')
     if (packtype == "rpm") :                                            # If Package type is '.rpm'
+        needed_packages="postfix cyrus-sasl-lib cyrus-sasl-plain"
         icmd = "dnf install -y %s >>%s 2>&1" % (needed_packages,'/dev/null')
     ccode, cstdout, cstderr = oscommand(icmd)
     if (ccode != 0) : 
@@ -2175,15 +2151,43 @@ def setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,s
 
     # Update lines in main.cf
     #update_postfix_cf(sroot,"inet_interfaces","\$myhostname,localhost")
-    #update_postfix_cf(sroot,"myhostname",phostname)
+    
+    # myhostname FQDN
+    update_postfix_cf(sroot,"myhostname","$(hostname)")
     update_postfix_cf(sroot,"smtp_use_tls","yes")
     update_postfix_cf(sroot,"smtp_sasl_auth_enable","yes")
     update_postfix_cf(sroot,"smtp_sasl_security_options","noanonymous")
     update_postfix_cf(sroot,"smtp_sasl_password_maps","hash:/etc/postfix/sasl_passwd")
- 
     relayhost =  "[%s]:%d" % (wsmtp_server,wsmtp_port)  
     update_postfix_cf(sroot,"relayhost",relayhost)
+
+    # myhostname FQDN
+    update_postfix_cf(sroot,"myhostname","$(hostname)") 
+
+    # Limit Protocol to IPv4 only, since Gmail doesn't support IPv6 yet.
+    update_postfix_cf(sroot,"inet_protocols","ipv4")
+
+    # Domain name
+    update_postfix_cf(sroot,"mydomain","$(sadm_get_domainname)")
     
+    # Ethernet interfaces
+    update_postfix_cf(sroot,"inet_interfaces","localhost") 
+
+    # The list of "trusted" remote SMTP clients that have more privileges than "strangers".
+    # In particular, "trusted" SMTP clients are allowed to relay mail through Postfix.
+    update_postfix_cf(sroot,"mynetworks","127.0.0.0/8") 
+
+    # Mandatory TLS encryption.
+    update_postfix_cf(sroot,"smtp_tls_security_level","encrypt")
+
+    # myorigin = Domain
+    update_postfix_cf(sroot,"myorigin","$(sadm_get_domainname)")
+
+    if (packtype == "deb") : 
+        update_postfix_cf(sroot,"smtp_tls_CAfile","/etc/ssl/certs/ca-certificates.crt")
+    else : 
+        update_postfix_cf(sroot,"smtp_tls_CAfile","/etc/pki/tls/certs/ca-bundle.crt")
+
     # Create/Update /etc/postfix/sasl_passwd  
     pfix_pwd = "/etc/postfix/sasl_passwd"
     sasl =  "[%s]:%d %s:%s\n" % (wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd) 
@@ -2384,13 +2388,13 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
     setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,sosname) 
 
     # Accept the maximum number of lines we want in every log produce
-    sdefault = 400                                                      # No Default value 
+    sdefault = 0                                                        # 0= nolimit 
     sprompt  = "Maximum number of lines in LOG files"                   # Prompt for Answer
     wcfg_max_logline = accept_field(sroot,"SADM_MAX_LOGLINE",sdefault,sprompt,"I",1,10000)
     update_sadmin_cfg(sroot,"SADM_MAX_LOGLINE",wcfg_max_logline)        # Update Value in sadmin.cfg
 
     # Accept the maximum number of lines we want in every RCH file produce
-    sdefault = 20                                                       # No Default value 
+    sdefault = 40                                                       # No Default value 
     sprompt  = "Maximum number of lines in history (.rch) files"        # Prompt for Answer
     wcfg_max_rchline = accept_field(sroot,"SADM_MAX_RCHLINE",sdefault,sprompt,"I",1,300)
     update_sadmin_cfg(sroot,"SADM_MAX_RCHLINE",wcfg_max_rchline)        # Update Value in sadmin.cfg
@@ -2437,8 +2441,8 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
             if line.startswith( "%s:" % (wcfg_user) ):                  # Line Start with user name 
                 found_usr = True                                        # Found User in passwd file
     if (found_usr == True):                                             # User Name found in file
-        writelog ("User %s is an existing user" % (wcfg_user),'bold')   # Existing user Advise user
-        writelog ("Add user %s to group %s" % (wcfg_user,wcfg_group),'bold')
+        writelog ("User '%s' is an existing user" % (wcfg_user),'bold')   # Existing user Advise user
+        writelog ("Add user '%s' to group '%s'." % (wcfg_user,wcfg_group),'bold')
         if wostype == "LINUX" :                                         # Under Linux
             cmd = "usermod -g %s %s" % (wcfg_group,wcfg_user)           # Add group to User Command 
             ccode, cstdout, cstderr = oscommand(cmd)                    # Go Create User
@@ -2653,8 +2657,8 @@ def end_message(sroot,sdomain,sserver,stype):
     writelog ("SADMIN tools successfully installed",'bold')
     writelog ("===========================================================================")
     writelog ("You need to logout & log back in before using SADMIN (or reboot).")
-    writelog ("Or you can type the command ; '. /etc/profile.d/sadmin.sh', that will ")
-    writelog ("define the 'SADMIN' environment variable.")
+    writelog ("Or you can type the command ; 'source /etc/profile.d/sadmin.sh', ")
+    writelog ("that will define the 'SADMIN' environment variable.")
     if (stype == "S") :
         writelog (" ")
         writelog ("TAKE A LOOK AT 'SADMIN' WEB INTERFACE.",'bold')
@@ -2671,16 +2675,12 @@ def end_message(sroot,sdomain,sserver,stype):
     writelog (" ")
     writelog ("RUN ONE OF THE TEMPLATES",'bold')
     writelog ("  - $ sudo $SADMIN/bin/templates/sadm_template.sh")
-    writelog ("  - $ sudo $SADMIN/bin/templates/sadm_template_with_db.sh")
     writelog ("  - $ sudo $SADMIN/bin/templates/sadm_template.py")
-    writelog ("  - $ sudo $SADMIN/bin/templates/sadm_template_with_db.py")
     writelog ("  - $ sudo $SADMIN/bin/templates/sadm_template_menus.sh")
     writelog (" ")
     writelog ("CREATE YOUR OWN SCRIPT USING SADMIN TEMPLATES",'bold')
     writelog ("  - cp $SADMIN/bin/templates/sadm_template.sh $SADMIN/usr/bin/ScriptName.sh")
     writelog ("  - cp $SADMIN/bin/templates/sadm_template.py $SADMIN/usr/bin/ScriptName.py")
-    writelog ("  - cp $SADMIN/bin/templates/sadm_template_with_db.sh $SADMIN/usr/bin/ScriptName.sh")
-    writelog ("  - cp $SADMIN/bin/templates/sadm_template_with_db.py $SADMIN/usr/bin/ScriptName.py")
     writelog ("  - Visit the Bash template documentation page at https://sadmin.ca/sadm-template-sh/")
     writelog ("  - Visit the Python template documentation page at https://sadmin.ca/sadm-template-py/")
     writelog ("  - Run any of the templates and see how simple they are.") 
@@ -2775,7 +2775,9 @@ def mainflow(sroot):
 
     # Check and if needed install missing packages require.
     satisfy_requirement('C',sroot,packtype,logfile,sosname,sosver,sosbits,sosarch) 
-    # special_install(packtype,sosname,logfile)                         # Install pymysql module
+    
+    # Install cfg2html is not already install  
+    install_cfg2html(packtype,sosname,logfile)                         # Install pymysql module
 
     # Create SADMIN user sudo file
     update_sudo_file(sroot,logfile,uuser)                               # Create User sudo file
@@ -2839,7 +2841,7 @@ def main():
     print ("\n\nSADMIN Setup V%s" % (sver))                             # Print Version Number
     print ("---------------------------------------------------------------------------")
    
-    # Insure that this script is only run by the user root (Optional Code)
+    # Insure that this script is only run by the user root 
     if not os.getuid() == 0 :                                           # UID of user is not zero
        print ("This script must be run by the 'root' user.")            # Advise User Message / Log
        print ("Or try sudo ./%s" % (pn))                                   # Suggest to use 'sudo'
