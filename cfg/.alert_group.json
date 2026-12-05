@@ -1,0 +1,68 @@
+{
+
+    "default": {
+        "type": "m",
+        "desc": "SADMIN default support team",
+        "member": [
+            {
+                "robin": "robin@batcave.com",
+                "batman": "batman@batcave.com",
+                "alfred": "alfred@batcave.com"
+            }
+        ]
+    },
+    "sysadmin": {
+        "type": "m",
+        "desc": "Sysadmin support team",
+        "member": [
+            {
+                "robin": "robin@batcave.com",
+                "batman": "batman@batcave.com",
+                "alfred": "alfred@waynemanor.com"
+            }
+        ]
+    },
+    "websupport": {
+        "type": "m",
+        "desc": "Web support team",
+        "member": [
+            {
+                "robin": "robin@batcave.com",
+                "batman": "batman@batcave.com",
+                "webteam": "webteam@acme.com"
+            }
+        ]
+    },
+    "sadmdev": {
+        "type": "n",
+        "desc": "ntfy Notification"
+    },
+    "sms": {
+        "type": "t",
+        "desc": "Texto SMS Message",
+        "member": [
+            {
+                "john_doe": "5147577706",
+                "app_support": "5147570068"
+            }
+        ]
+    },
+    "slack_prod": {
+        "type": "s",
+        "desc": "Slack Message for Production systems",
+        "member": [
+            {
+              "url_1": "https://hooks.slack.com/services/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"
+            }
+        ]        
+    },
+    "slack_dev": {
+        "type": "s",
+        "desc": "Slack Message for dev. systems",
+        "member": [
+            {
+              "url_1": "https://hooks.slack.com/services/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"
+            }
+        ]          
+    }
+}
