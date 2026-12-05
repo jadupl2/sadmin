@@ -127,6 +127,7 @@ www/test/*
 cfg/*
 !cfg/.sadmin.cfg
 !cfg/.alert_group.cfg
+!cfg/.alert_group.json
 !cfg/.alert_slack.cfg
 !cfg/.alert_history.txt
 !cfg/.alert_archive.txt
