@@ -1,11 +1,11 @@
 # sadmin.cfg SADM_SMTP_SERVER Documentation
-# Revise 2024_02_19
+# Revise 2026_12_07
 # ----------------------------------------------------------------------------
 Specify the password of the sender email.
-  - This password will only be store on the SADMIN server in '$SADMIN/cfg/.gmpw' file.
+  - This password is only store on the SADMIN server in '$SADMIN/cfg/.gmpw' file.
   - Whenever you change this file, a new encrypted version is created in 
-    '$SADMIN/cfg/.gmpw64' shortly after..
-  - On SADMIN clients it will exist only in an encrypted format in '$SADMIN/cfg/.gmpw64'
+    '$SADMIN/cfg/.gmpw64' shortly after.
+  - It will exist on every client but only in an encrypted form ('$SADMIN/cfg/.gmpw64').
 
 Google Mail: 
   - If your using Gmail, you need to get an application password.

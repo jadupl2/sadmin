@@ -1,5 +1,5 @@
 # sadmin.cfg SADM_MAIL_ADDR Documentation
-# Revise 2020_04_19
+# Revise 2026_12_06
 # ----------------------------------------------------------------------------
-This field specify the email address of the system administrator.
-It's use by SADMIN Tools to send various email, alert and report.
+This is the email address of the SADMIN administrator.
+It's use by SADMIN Tools to send various email, notification and report.

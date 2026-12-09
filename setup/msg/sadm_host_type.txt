@@ -1,4 +1,4 @@
 # sadmin.cfg SADM_HOST_TYPE Documentation
-# Revise 2018_02_22
+# Revise 2026_12_06
 #----------------------------------------------------------------------------
-Specify if this host is to become a SADMIN [C]lient or [S]erver.
+Do you want to install the SADMIN [C]lient or [S]erver.

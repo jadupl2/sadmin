@@ -1,7 +1,7 @@
 # SADM_UPASS Documentation - not written to sadmin.cfg file.
-# Revise 2024_02_13
+# Revise 2026_12_07
 # ----------------------------------------------------------------------------
 This is SADMIN main user password.
-    - This will set the user password and will force user to change it on first login.
+    - This will set the user password and will force him to change it on first login.
     - Password is not displayed while you enter it.
-    - Write down this password, you will need it when you use this account.
+    - Please write down this password.

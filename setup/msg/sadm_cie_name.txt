@@ -1,4 +1,4 @@
 # sadmin.cfg SADM_CIE_NAME Documentation
-# Revise 2019_03_06
+# Revise 2026_12_06
 # ----------------------------------------------------------------------------
-This name appear on the web interface and in some email that SADMIN produce.
+The name that appear on the web interface and in some notification.
