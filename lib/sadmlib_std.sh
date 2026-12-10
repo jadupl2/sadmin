@@ -1315,6 +1315,7 @@ sadm_trimfile() {
 
 
 #---------------------------------------------------------------------------------------------------
+#""" 
 # sadm_get_command_path() 
 #
 #   Verify presence of a command on current system and return the full path of command or blank.
@@ -1329,7 +1330,7 @@ sadm_trimfile() {
 #   Also return a string : 
 #   - Blank              : Will return blank if the command was not found.
 #   - Command Full Path: : Example if received 'lsb_release' will return '/usr/bin/lsb_release'.
-#
+#"""
 #---------------------------------------------------------------------------------------------------
 sadm_get_command_path() {
     SADM_CMD=$1                                                         # Save Parameter received
@@ -2836,7 +2837,8 @@ sadm_load_config_file() {
        then base64 $GMPW_FILE_TXT >$GMPW_FILE_B64                       # Recreate encrypt pwd file
             if [[ $(id -u) -eq 0 ]]
                then chmod 0664 $GMPW_FILE_B64 >/dev/null 2>&1
-                    chmod 0644 $GMPW_FILE_TXT >/dev/null 2>&1
+                    #chmod 0644 $GMPW_FILE_TXT >/dev/null 2>&1
+                    chmod 0640 $GMPW_FILE_TXT >/dev/null 2>&1
                     chown ${SADM_USER}:${SADM_GROUP} $GMPW_FILE_B64 >/dev/null 2>&1
                     chown ${SADM_USER}:${SADM_GROUP} $GMPW_FILE_TXT >/dev/null 2>&1
             fi
