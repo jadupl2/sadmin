@@ -76,6 +76,7 @@
 #@2026_06_01 client v03.46.00 chmod 664 $SADMIN/dat/dr/HOSTNAME_sysinfo.txt
 #@2026_11_18 client v03.47.00 Using 'fdisk' command instead of 'parted', solve problem on some distrib.
 #@2026_11_20 client v03.48.00 Add 'iwconfig' where available, include /etc/fstab, more info with 'lsblk'.
+#@2026_12_09 client v03.48.01 Update Heading and print file formatting.
 # --------------------------------------------------------------------------------------------------
 trap 'sadm_stop 1; exit 0' 2                                            # Intercept the ^C
 #set -x
@@ -108,7 +109,7 @@ export SADM_PN=$(basename "$0")                            # Script name(with ex
 export SADM_INST="${SADM_PN%.*}"                           # Script name(without extension)
 export SADM_TPID="$$"                                      # Script Process ID.
 
-export SADM_VER='03.48.00'                                 # Script version number
+export SADM_VER='03.48.01'                                 # Script version number
 export SADM_DESC="Collect hardware & software info of system" # Script Description
 export SADM_ROOT_ONLY="Y"                                  # Pgm. run only by root ? [Y] or [N]
 export SADM_SERVER_ONLY="N"                                # Pgm. run only on SADMIN server? [Y]/[N]
@@ -358,12 +359,12 @@ write_file_header()
     SOSNAME="$SADM_OS_NAME" ; SOSVER="$SADM_OS_VERSION"
     WTITLE=$1
     WFILE=$2
-    echo "# ${SADM_DASH}"       >$WFILE 2>&1
-    echo "# SADMIN Release $(sadm_get_release) - $SADM_PN Version $SADM_VER" >>$WFILE 2>&1
-    echo "# $SADM_CIE_NAME - `date`"                 >>$WFILE 2>&1
-    echo "# $WTITLE on $(sadm_get_fqdn) - $SOSNAME Version ${SOSVER}" >>$WFILE
-    echo "# ${SADM_DASH}"                             >>$WFILE 2>&1
-    echo "#"                                         >>$WFILE 2>&1
+    echo "# ${SADM_DASH}"                                               >$WFILE 2>&1
+    echo "# SADMIN Release $(sadm_get_release) - $SADM_PN v${SADM_VER}" >>$WFILE 2>&1
+    echo "# $SADM_CIE_NAME - `date`"                                    >>$WFILE 2>&1
+    echo "# $WTITLE of $(sadm_get_fqdn) - $SOSNAME v${SOSVER}"          >>$WFILE 2>&1
+    echo "# ${SADM_DASH}"                                               >>$WFILE 2>&1
+    echo "#"                                                            >>$WFILE 2>&1
 }
 
 
@@ -470,11 +471,10 @@ print_file ()
              return 1
     fi
 
-    echo " " >> $wout
-    echo "#${SADM_80_DASH}"    >> $wout
-    echo "# File: $wfile "  >> $wout                                    # Include name of the file
-    echo "#${SADM_80_DASH}"    >> $wout
-    grep -v "^#\|^$" $wfile >> $wout                                    # Output file to Desire file
+    echo " "                    >> $wout
+    echo "# $wfile "            >> $wout                                    # Include name of the file
+    echo "# $(printf %50s |tr ' ' '-')"      >> $wout
+    grep -v "^#\|^$" $wfile     >> $wout                                    # Output file to Desire file
     return 0
 }
 
