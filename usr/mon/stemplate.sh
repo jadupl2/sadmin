@@ -1,4 +1,4 @@
-#! /usr/bin/env sh
+#! /usr/bin/env bash
 # --------------------------------------------------------------------------------------------------
 #   Author      :   Your Name
 #   Title       :   stemplate.sh
@@ -19,6 +19,7 @@
 #@2026_08_13 template v01.02.02 Added more comments ,refine the code.
 #@2026_09_04 template v01.02.03 Use $SADMIN/tmp instead of /tmp for temp file creation.
 #@2026_09_24 template v01.02.04 Remove temp work file at the end.
+#@2026_12_10 template v01.02.05 Replace 'sh' by "bash" in the shebang line.
 # --------------------------------------------------------------------------------------------------
 trap 'exit 0' 2                                                         # INTERCEPT The Control-C
 #set -x
@@ -33,7 +34,7 @@ if [ ! -r "$SADMIN/lib/sadmlib_std.sh" ] ;then echo "SADMIN Library can't be loc
 HOSTNAME=`hostname -s`                                                  # Hostname Without domain
 OSNAME=`uname -s | tr "[A-Z]" "[a-z]"`                                  # (linux or aix) lowercase
 PN=${0##*/}                                                             # Script name
-VER='1.2'                                                               # Script Version No.
+VER='01.02.05'                                                               # Script Version No.
 INST=`echo "$PN" | awk -F\. '{ print $1 }'`                             # Script name without ext.
 WDATE=`date "+%C%y.%m.%d;%H:%M:%S"`                                     # Today Date and Time
 DASH=`printf %80s |tr ' ' '-'`                                          # 80 dashes
@@ -47,7 +48,6 @@ SADM_TMP_DIR="$SADMIN/tmp"                                              # Script
 #===================================================================================================
 main_process()
 {
-    # Show Script Name, Version and starting Date/Time.
     echo -e "\n${DASH}" 
     echo "Starting script $PN on ${HOSTNAME} `date`"                    # Print Script Header
 
@@ -71,9 +71,10 @@ main_process()
 }
 
 
-# Script Start HERE
-#===================================================================================================
-    main_process                                                        # Call Main Process Function
 
+# Script Start HERE
+#---------------------------------------------------------------------------------------------------
+    main_process                                                        # Call Main Process Function
     EXIT_CODE=$?                                                        # Save Return Code 
+    echo "Exit Code = $EXIT_CODE"                                       # Print Exit Code
     exit $EXIT_CODE                                                     # Exit With Return Code                                             # Exit With Global Error code (0/1)
