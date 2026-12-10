@@ -141,6 +141,7 @@
 #@2026_11_16 install v4.09 Add 'jq' installation , if not installed
 #@2026_11_19 install v4.10 Correct error 'NameError: name 'now' is not defined. at line 491.
 #@2026_12_05 install v4.11 Add function 'install_cfg2html()' & Update postfix configuration.
+#@2026_12_09 install v4.12 Add 'last' command to requirements & postfix configuration & Crontab client.
 # ==================================================================================================
 #
 # The following modules are needed by SADMIN Tools and they all come with Standard Python 3
@@ -160,7 +161,7 @@ except ImportError as e:
 #===================================================================================================
 #                             Local Variables used by this script
 #===================================================================================================
-sver                = "4.11"                                            # Setup Version Number
+sver                = "4.12"                                            # Setup Version Number
 pn                  = os.path.basename(sys.argv[0])                     # Program name
 inst                = os.path.basename(sys.argv[0]).split('.')[0]       # Pgm name without Ext
 phostname           = platform.node().split('.')[0].strip()             # Get current hostname
@@ -214,6 +215,8 @@ req_client = {
                     'deb':'lsb-release',                    'drepo':'base'},
     'crontab'    :{ 'rpm':'cronie',                         'rrepo':'base',  
                     'deb':'cron',                           'drepo':'base'},
+    'last'       :{ 'rpm':'util-linux',                     'rrepo':'base',  
+                    'deb':'wtmpdb',                         'drepo':'base'},
     'jq'         :{ 'rpm':'jq',                             'rrepo':'base',  
                     'deb':'jq',                             'drepo':'base'},
     'nmon'       :{ 'rpm':'nmon',                           'rrepo':'epel',  
@@ -439,9 +442,10 @@ def update_host_file(wdomain,wip) :
     return()                                                            # Return Cmd Path
 
 
-#===================================================================================================
-# Responsable to create the SADMIN client crontab    
-#
+
+
+
+# Create the SADMIN client crontab file 
 #===================================================================================================
 def update_client_crontab_file(logfile,sroot,wostype,wuser) :
 
@@ -488,27 +492,27 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
 
     # Populate SADMIN Client Crontab File
     hcron.write ("# SADMIN Client Crontab File %s\n" % (sver))
-    hcron.write ("# %s " % datetime.datetime.now().strftime("Y/%m/%d %H:%M:%S") + "\n")
+    hcron.write ("# %s " % datetime.datetime.now().strftime("%Y/%m/%d %H:%M:%S") + "\n")
     hcron.write ("# \n")
-    hcron.write ("Be aware that this file could be change or replace by future version of 'SADMIN'.\n")
+    hcron.write ("# Be aware that this file could be change or replace by future version of 'SADMIN'.\n")
     hcron.write ("# Please don't edit manually, SADMIN Tools generated file\n")
     hcron.write ("# \n")
     hcron.write ("SADMIN=%s\n" % (sroot))
     hcron.write ("PATH=%s\n" % (os.environ["PATH"]))
-    hcron.write ("# " + '\n')
+    hcron.write ("# \n")
     hcron.write ("# Min, Hrs, Date, Mth, Day, User, Script\n")
     hcron.write ("# Day 0=Sun 1=Mon 2=Tue 3=Wed 4=Thu 5=Fri 6=Sat\n")
-    hcron.write ("#  " + '\n')
+    hcron.write ("# \n")
     hcron.write ("# Every 30 Min, this script make sure the 'nmon' performance collector is running.\n")
     hcron.write ("*/30 * * * *  %s sudo ${SADMIN}/bin/sadm_nmon_watcher.py > /dev/null 2>&1\n" % (wuser))
-    hcron.write ("# " + '\n')
+    hcron.write ("# \n")
     hcron.write ("# sadm_client_sunset.sh, run these 4 scripts in sequence, just before midnight every day:\n")
-    hcron.write ("#   (1) sadm_client_housekeeping.sh (Make sure files in $SADMIN have proper owner:group & permission)\n")
-    hcron.write ("#   (2) sadm_dr_savefs.sh (Save lvm filesystems metadata to recreate them easily in Disaster Recovery)\n")
-    hcron.write ("#   (3) sadm_create_cfg2html.sh (Run cfg2html tool - Produce system information on web page).\n")
-    hcron.write ("#   (4) sadm_create_sysinfo.sh (Collect hardware & software info of system to update SADMIN database).\n")
-    hcron.write ("23 23 * * *  %s sudo ${SADMIN}/bin/sadm_client_sunset.sh > /dev/null 2>&1\n" % (wuser))
-    hcron.write ("# " + '\n')
+    hcron.write ("#    1) sadm_client_housekeeping.sh (Make sure files in $SADMIN have proper owner:group & permission)\n")
+    hcron.write ("#    2) sadm_dr_savefs.sh (Save lvm filesystems metadata to recreate them easily in Disaster Recovery)\n")
+    hcron.write ("#    3) sadm_create_cfg2html.sh (Run cfg2html tool - Produce system information on web page).\n")
+    hcron.write ("#    4) sadm_create_sysinfo.sh (Collect hardware & software info of system to update SADMIN database).\n")
+    hcron.write ("24 23 * * *  %s sudo ${SADMIN}/bin/sadm_client_sunset.sh > /dev/null 2>&1\n" % (wuser))
+    hcron.write ("# \n")
 
     # Insert line that run System monitor every 5 minutes.
     chostname = socket.gethostname().split('.')[0]
@@ -923,9 +927,9 @@ def satisfy_requirement(stype,sroot,packtype,logfile,sosname,sosver,sosbits,sosa
             writelog ("Running apt update...","nonl")                   # Show what we are running
             (ccode, cstdout, cstderr) = oscommand(cmd)                  # Run the apt-get command
             if (ccode == 0) :                                           # If command went ok
-                writelog (" Done ")                                     # Print DOne
+                writelog ("[ OK ] apt update, done.")                   # Print DOne
             else:                                                       # If we had error 
-                writelog ("Error Code is %d" % (ccode))                 # Advise user of error
+                writelog ("[ ERROR ] Error Code is %d" % (ccode))       # Advise user of error
 
     # Under Debug Mode, Display the working dictionnary that we will be processing below
     if (DEBUG):                                                         # Under Debug Show Req Dict.
@@ -2133,17 +2137,20 @@ def setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,s
     if (locate_command('dpkg')  != "") : packtype="deb"                 # is deb command on system ?
 
     # Make sure postfix is installed
-    writelog("Configuring postfix ...")
+    writelog("Configuring postfix ... please wait ...")
+
     if (packtype == "deb") :                                            # If Package type is '.deb'
         needed_packages="postfix libsasl2-modules ca-certificates"
         icmd = "DEBIAN_FRONTEND=noninteractive "                        # No Prompt While installing
         icmd += "apt -y install %s >>%s 2>&1" % (needed_packages,'/dev/null')
+
     if (packtype == "rpm") :                                            # If Package type is '.rpm'
         needed_packages="postfix cyrus-sasl-lib cyrus-sasl-plain"
         icmd = "dnf install -y %s >>%s 2>&1" % (needed_packages,'/dev/null')
+
     ccode, cstdout, cstderr = oscommand(icmd)
     if (ccode != 0) : 
-        writelog("[ WARNING ] Package 'postfix' is not available on %s." % sosname.capitalize())
+        writelog("[ WARNING ] Could not install package '$needed_packages' on %s." % sosname.capitalize())
 
     maincf="/etc/postfix/main.cf"                                       # Postfix Config FileName
     if not os.path.isfile(maincf): return                               # Postfix not installed
@@ -2195,9 +2202,10 @@ def setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,s
 
     ccode,cstdout,cstderr = oscommand("postmap %s" % (pfix_pwd))
     if (ccode != 0):
-        writelog ("Problem running postmap command")
+        writelog ("Problem running 'postmap %s' command." % (pfix_pwd))
         writelog ("%s - %s" % (cstdout,cstderr)) 
     
+    writelog("Restarting postfix ... please wait ...")
     ccode,cstdout,cstderr = oscommand("systemctl restart postfix && systemctl enable postfix") 
     if (ccode != 0):
         writelog ("Problem restarting postfix ")
@@ -2281,7 +2289,7 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
     try :
         sdefault = socket.getfqdn(socket.gethostname(  )).split('.',1)[1] # Get Domain Name of host
     except (IndexError) as error :
-        sdefault = ""
+        sdefault = ".local"
     while True:   
         sprompt  = "Enter default domain name"                          # Prompt for Domain Name
         wcfg_domain = accept_field(sroot,"SADM_DOMAIN",sdefault,sprompt)# Accept Default Domain Name
@@ -2297,10 +2305,10 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
     sdefault = ""                                                       # No Default value 
     sprompt  = "Enter SADMIN server IP address "    
     while True:                                                         # Accept until valid server
-        wcfg_ip = accept_field(sroot,"SADM_SERVER",sdefault,sprompt)    # Accept SADMIN Server Name
-        isSuccessful = ping(wcfg_ip) 
-        if not isSuccessful :
-            writelog ("  ")
+        wcfg_ip = accept_field(sroot,"SADM_SERVER",sdefault,sprompt)    # Accept SADMIN IP Address
+        isSuccessful = ping(wcfg_ip)                                    # Ping it
+        if not isSuccessful :                                           # If ping didn't work.
+            writelog ("  ")                                             # White line, better reading
             writelog ("[ ERROR ] Was not able to ping this ip, please retry.")
             continue
         digit1=wcfg_ip.split('.')[0]                                    # 1st Digit=127 = Invalid
@@ -2309,23 +2317,14 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
             writelog ("[ ERROR ] There is not 3 period in IP, you have %d." % (wcfg_ip.count(".")))
             writelog ("          Or you specify a loopback address witch is invalid.")
             continue
-        break                                                  # Go Re-Accept Server Name
-    host_line = "%s     sadmin.%s     sadmin" % (wcfg_ip, wcfg_domain)
-    with open('/etc/hosts', 'a') as file: file.write("%s\n" % (host_line))
-    writelog ("")
-    writelog ("Line '%s' was added to /etc/hosts." % (host_line))
+        break                                                           # Ok we have a valid IP Addr
+    host_line = "%s\t\tsadmin.%s\t\tsadmin" % (wcfg_ip, wcfg_domain)    # Line to add to /etc/hosts
+    with open('/etc/hosts', 'a') as file: file.write("%s\n" % (host_line)) # Write line to /etc/hosts
+    writelog ("")                                                       # White line, better reading
+    writelog ("Line '%s' was added to /etc/hosts." % (host_line))       # Show user what was added 
     wcfg_server = "%s.%s" % (phostname,wcfg_domain)
     sadmin_server= "sadmin.%s" % wcfg_domain
     update_sadmin_cfg(sroot,"SADM_SERVER",sadmin_server)                 # Update Value in sadmin.cfg
-
-
-    # Accept PostFix RelayHost
-    #sdefault = ""                                                       # No Default Value
-    #sprompt  = "Enter Postfix Internet mail relayhost (for postfix)"    # Prompt for Relay Host
-    #wcfg_prelay = ""                                                    # Clear Field
-    #while (wcfg_prelay == ""):                                          # Until something entered
-    #    wcfg_prelay = accept_field(sroot,"SADM_RELAYHOST",sdefault,sprompt) # Accept RelayHost
-    #setup_postfix(sroot,wostype,wcfg_prelay)                            # Set relayhost in main.cf
 
 
     # Accept smtp mail server, where to send email (Default smtp-gmail.com)
@@ -2371,7 +2370,7 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
         break        
     update_sadmin_cfg(sroot,"SADM_SMTP_SENDER",wsmtp_sender)            # Update Value in sadmin.cfg
 
-    # Accept smtp user password 
+    # Accept smtp email user password 
     sdefault = ""                                                       # No Default for user pwd 
     sprompt  = "Enter SMTP user password "                              # Prompt for User password
     while True :  
@@ -2385,16 +2384,16 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
     setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,sosname,wcfg_domain) 
 
     # Accept the maximum number of lines we want in every log produce
-    sdefault = 400                                                      # 0= nolimit 
-    sprompt  = "Maximum number of lines in LOG files"                   # Prompt for Answer
-    wcfg_max_logline = accept_field(sroot,"SADM_MAX_LOGLINE",sdefault,sprompt,"I",0,10000)
-    update_sadmin_cfg(sroot,"SADM_MAX_LOGLINE",wcfg_max_logline)        # Update Value in sadmin.cfg
+    #sdefault = 400                                                      # 0= nolimit 
+    #sprompt  = "Maximum number of lines in LOG files"                   # Prompt for Answer
+    #wcfg_max_logline = accept_field(sroot,"SADM_MAX_LOGLINE",sdefault,sprompt,"I",0,10000)
+    #update_sadmin_cfg(sroot,"SADM_MAX_LOGLINE",wcfg_max_logline)        # Update Value in sadmin.cfg
 
     # Accept the maximum number of lines we want in every RCH file produce
-    sdefault = 40                                                       # No Default value 
-    sprompt  = "Maximum number of lines in history (.rch) files"        # Prompt for Answer
-    wcfg_max_rchline = accept_field(sroot,"SADM_MAX_RCHLINE",sdefault,sprompt,"I",1,300)
-    update_sadmin_cfg(sroot,"SADM_MAX_RCHLINE",wcfg_max_rchline)        # Update Value in sadmin.cfg
+    #sdefault = 40                                                       # No Default value 
+    #sprompt  = "Maximum number of lines in history (.rch) files"        # Prompt for Answer
+    #wcfg_max_rchline = accept_field(sroot,"SADM_MAX_RCHLINE",sdefault,sprompt,"I",1,300)
+    #update_sadmin_cfg(sroot,"SADM_MAX_RCHLINE",wcfg_max_rchline)        # Update Value in sadmin.cfg
 
 
     # Accept the Default User Group
@@ -2508,7 +2507,7 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
     # Change owner of all files in $SADMIN
     writelog (" ")
     writelog ("----------")
-    writelog ("Please wait while we set the owner and group of %s directories ..." % (sroot))
+    writelog ("Please wait while we set permissions in %s directories ..." % (sroot))
     #cmd = "find %s -exec chown %s.%s {} \;" % (sroot,wcfg_user,wcfg_group)
     cmd = "find %s | xargs chown %s.%s " % (sroot,wcfg_user,wcfg_group)
     if (DEBUG):
