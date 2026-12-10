@@ -50,7 +50,7 @@
 #@2026_06_16 install v1.18 Change the test to verify if we are on the server admin.
 #@2026_11_16 install v1.19 Add 'jq' command to requirements, it's a common tool when using JSON files.
 #@2026_12_01 install v02.01.00 Almost complete rewrite, more robust, more efficient & user friendly.
-
+#@2026_12_09 install v02.02.00 Added command 'last' to requirements.
 # --------------------------------------------------------------------------------------------------
 trap 'sadm_stop 1; exit 1' 2                                            # INTERCEPT LE ^C
 #set -x
@@ -81,7 +81,7 @@ export SADM_PN=$(basename "$0")                            # Script name(with ex
 export SADM_INST="${SADM_PN%.*}"                           # Script name(without extension)
 export SADM_TPID="$$"                                      # Script Process ID.
 
-export SADM_VER='02.01.00'                                 # Your Current Script Version
+export SADM_VER='02.02.00'                                 # Your Current Script Version
 export SADM_DESC="Check if all SADMIN Tools requirements are present (-i install missing packages)."
 export SADM_ROOT_ONLY="Y"                                  # Run only by root ? [Y] or [N]
 export SADM_SERVER_ONLY="N"                                # Run only on SADMIN server? [Y] or [N]
@@ -393,6 +393,7 @@ sadm_check_client_requirements()
                       "pip3         ; python3-pip       ; python3-pip        "
                       "             ; nfs-utils         ; nfs-common         "
                       "             ;                   ; apt-file           "
+                      "last         ; util-linux        ; wtmpdb             "
             )
 
     for wline in "${client_array[@]}"
