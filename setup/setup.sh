@@ -83,6 +83,7 @@
 #@2024_07_09 install v3.38 Minor change to log
 #@2024_09_02 install v3.39 Some screen output were not included in the log.
 #@2026_12_05 install v3.40 Minor change mainly comments
+#@2026_12_09 install v3.41 Minor change mainly comments
 # --------------------------------------------------------------------------------------------------
 trap 'echo "Process Aborted ..." ; exit 1' 2                            # INTERCEPT The Control-C
 #set -x
@@ -92,7 +93,7 @@ trap 'echo "Process Aborted ..." ; exit 1' 2                            # INTERC
 # Script environment variables
 #===================================================================================================
 export DEBUG_LEVEL=0                                                    # 0=NoDebug Higher=+Verbose
-export SADM_VER='3.40'                                                  # Your Script Version
+export SADM_VER='3.41'                                                  # Your Script Version
 export SADM_PN="${0##*/}"                                               # Script name
 export SADM_HOSTNAME=$(hostname -s)                                     # Current Host name
 export SADM_INST=$(echo "$SADM_PN" |cut -d'.' -f1)                      # Script name without ext.
@@ -663,12 +664,12 @@ get_sysinfo()
 
     tput clear 
     cat << EOF
-     ____    _    ____  __  __ ___ _   _ 
-    / ___|  / \  |  _ \|  \/  |_ _| \ | |
-    \___ \ / _ \ | | | | |\/| || ||  \| |
-     ___) / ___ \| |_| | |  | || || |\  |
-    |____/_/   \_\____/|_|  |_|___|_| \_|
-                                     
+     ____    _       _           _       
+    / ___|  / \   __| |_ __ ___ (_)_ __  
+    \___ \ / _ \ / _` | '_ ` _ \| | '_ \ 
+     ___) / ___ \ (_| | | | | | | | | | |
+    |____/_/   \_\__,_|_| |_| |_|_|_| |_|
+
 EOF
 
     # Get  OS Name, Version, package type
