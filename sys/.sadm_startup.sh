@@ -54,6 +54,7 @@
 #@2026_10_21 startup/shutdown V03.26.08 Prevent startup email when "$SADM_SYS_START_NOEMAIL" file is present.
 #@2026_11_01 startup/shutdown V03.26.09 Consider 'SADM_EMAIL_STARTUP' var. to control startup email.
 #@2026_11_18 startup/shutdown V03.26.10 Restructure information in the startup email.
+#@2026_12_10 startup/shutdown V03.26.11 Added 'systemd-analyze blame' in the startup email to sysadmin.
 # --------------------------------------------------------------------------------------------------
 trap 'sadm_stop 0; exit 0' 2                                            # INTERCEPT ^C
 #set -x 
@@ -86,7 +87,7 @@ export SADM_EXIT_CODE=0                                    # Pgm. Default Exit C
 export SADM_PN=$(basename "$0")                            # Script name(with extension)
 export SADM_INST="${SADM_PN%.*}"                           # Script name(without extension)
 
-export SADM_VER='03.26.10'                                 # Script version number
+export SADM_VER='03.26.11'                                 # Script version number
 export SADM_DESC="Script run when the system is started (systemctl enable --now sadmin)." 
 export SADM_ROOT_ONLY="Y"                                  # Pgm. run only by root ? [Y] or [N]
 export SADM_SERVER_ONLY="N"                                # Pgm. run only on SADMIN server? [Y]/[N]
@@ -159,6 +160,7 @@ poweron_email()
     echo -e "\nUptime            : $(uptime)" >> $wb
     echo -e "\nLast 10 Reboot    :\n$(last -xF reboot shutdown | head -10)" >> $wb
     echo -e "\nLast 10 Users     :\n$(last -10 | head -10 | nl)" >> $wb
+    echo -e "\nSystemd Analysis  :\n$(systemd-analyze blame | head -n15)" >> $wb
     echo -e "\nError on boot     :\n$(journalctl -p err -b --no-pager)" >> $wb
     echo -e "\nFilesystems usage :\n$(df -hPT --total)" >> $wb
 
