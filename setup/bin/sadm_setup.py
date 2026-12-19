@@ -142,6 +142,7 @@
 #@2026_11_19 install v4.10 Correct error 'NameError: name 'now' is not defined. at line 491.
 #@2026_12_05 install v4.11 Add function 'install_cfg2html()' & Update postfix configuration.
 #@2026_12_09 install v4.12 Add 'last' command to requirements & postfix configuration & Crontab client.
+#@2026_12_18 install v4.13 Fix some postfix problem, remove ctrl-char from log
 # ==================================================================================================
 #
 # The following modules are needed by SADMIN Tools and they all come with Standard Python 3
@@ -161,7 +162,7 @@ except ImportError as e:
 #===================================================================================================
 #                             Local Variables used by this script
 #===================================================================================================
-sver                = "4.12"                                            # Setup Version Number
+sver                = "4.13"                                            # Setup Version Number
 pn                  = os.path.basename(sys.argv[0])                     # Program name
 inst                = os.path.basename(sys.argv[0]).split('.')[0]       # Pgm name without Ext
 phostname           = platform.node().split('.')[0].strip()             # Get current hostname
@@ -423,7 +424,7 @@ def update_host_file(wdomain,wip) :
 
     writelog('')
     writelog('----------')
-    writelog ("Adding 'sadmin.%s' to /etc/hosts file" % (wdomain),'bold')
+    writelog ("Adding 'sadmin.%s' to /etc/hosts file" % (wdomain))
     try : 
         hf = open('/etc/hosts','r+')                                    # Open /etc/hosts file
     except :
@@ -453,22 +454,22 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
     if wostype == "LINUX" :                                             # Location under Linux
         ccron_file = "/etc/cron.d/sadm_client"                          # Client Crontab File Name
         if not os.path.exists("/etc/cron.d") :                           # Dir. Exist ? 
-            writelog("[ ERROR ] Crontab Directory /etc/cron.d doesn't exist ?",'bold')
-            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile),'bold')
+            writelog("[ ERROR ] Crontab Directory /etc/cron.d doesn't exist ?")
+            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile))
             return(1)                                                   # Return to Caller with Err.
     
     if wostype == "AIX" :                                               # Location under AIX
         ccron_file = "/var/spool/cron/crontabs/%s" % (wuser)            # Client Crontab File Name
         if not os.path.exists("/var/spool/cron/crontabs") :             # Test if Dir. Exist
-            writelog("[ ERROR ] Crontab Directory /var/spool/cron/crontabs doesn't exist ?",'bold')
-            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile),'bold')
+            writelog("[ ERROR ] Crontab Directory /var/spool/cron/crontabs doesn't exist ?")
+            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile))
             return(1)                                                   # Return to Caller with Err.
     
     if wostype == "DARWIN" :                                            # Location under MacOS 
         ccron_file = "/var/at/tabs/%s" % (wuser)                        # Crontab File on MacOS
         if not os.path.exists("/var/at/tabs") :                         # Test if Dir. Exist
-            writelog("[ ERROR ] Crontab Directory /var/at/tabs doesn't exist ?",'bold')
-            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile),'bold')
+            writelog("[ ERROR ] Crontab Directory /var/at/tabs doesn't exist ?")
+            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile))
             return(1)                                                   # Return to Caller with Err.
 
 
@@ -476,7 +477,7 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
     # If SADMIN old crontab file exist, delete it and recreate it
     writelog('')
     writelog('--------------------')
-    writelog ("Creating SADMIN client crontab file (%s)" % (ccron_file),'bold')
+    writelog ("Creating SADMIN client crontab file (%s)" % (ccron_file))
     file_path = "my_file_to_delete.txt"
 
     # Check if the sadmin client cronfile exists before attempting deletion
@@ -486,7 +487,7 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
     try : 
         hcron = open(ccron_file,'w')                                    # Open the new Crontab file
     except :                                                            # If could not create output
-        writelog("Error Opening %s file : " % (ccron_file),'bold')      # Advise Usr couldn't create
+        writelog("Error Opening %s file : " % (ccron_file))             # Advise Usr couldn't create
         writelog("Could not open/create SADMIN client crontab file")    # Crontab file not created
         return(1)
 
@@ -560,17 +561,19 @@ def update_client_crontab_file(logfile,sroot,wostype,wuser) :
     return()                                                            # Return Cmd Path
 
 
-#===================================================================================================
-#                            MAKE SURE SADMIN SERVER CRONTAB FILE IS IN PLACE
-#===================================================================================================
+
+
+
+# Make Sure Sadmin Server Crontab File Is In Place
+# --------------------------------------------------------------------------------------------------
 def update_server_crontab_file(logfile,sroot,wostype,wuser) :
 
     # Setup crontab file on Linux 
     if wostype == "LINUX" :                                             # Under Linux
         ccron_file = "/etc/cron.d/sadm_server"                          # Server Crontab File Name
         if not os.path.exists("/etc/cron.d") :                          # Test if Dir. Exist
-            writelog("Crontab Directory /etc/cron.d doesn't exist ?",'bold')
-            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile),'bold')
+            writelog("Crontab Directory /etc/cron.d doesn't exist ?")
+            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile))
             return(1)                                                   # Return to Caller with Err.
         try:                                                            # In case old file exist
             os.remove(ccron_file)                                       # Remove old crontab file
@@ -579,7 +582,7 @@ def update_server_crontab_file(logfile,sroot,wostype,wuser) :
         try :                                                           # Try Create New cron file
             hcron = open(ccron_file,'w')                                # Open Server Crontab file
         except :                                                        # If could not create output
-            writelog("Error Opening %s file" % (ccron_file),'bold')     # Advise Usr couldn't create
+            writelog("Error Opening %s file" % (ccron_file))            # Advise Usr couldn't create
             writelog("Could not create SADMIN crontab file")            # Crontab file not created
             return(1)
 
@@ -587,13 +590,13 @@ def update_server_crontab_file(logfile,sroot,wostype,wuser) :
     if wostype == "AIX" :                                               # Under AIX
         ccron_file = "/var/spool/cron/crontabs/%s" % (wuser)            # Client/Server Crontab File
         if not os.path.exists("/var/spool/cron/crontabs") :             # Test if Dir. Exist
-            writelog("Crontab Directory /var/spool/cron/crontabs doesn't exist ?",'bold')
-            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile),'bold')
+            writelog("Crontab Directory /var/spool/cron/crontabs doesn't exist ?")
+            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile))
             return(1)                                                   # Return to Caller with Err.
         try :                                                           # Try Create New cron file
             hcron = open(ccron_file,'a+')                               # Open Append Server Crontab
         except :                                                        # If could not create output
-            writelog("Error Opening %s file" % (ccron_file),'bold')     # Advise Usr couldn't create
+            writelog("Error Opening %s file" % (ccron_file))            # Advise Usr couldn't create
             writelog("Could not append crontab file")                   # Crontab file not appended
             return(1)
 
@@ -601,19 +604,19 @@ def update_server_crontab_file(logfile,sroot,wostype,wuser) :
     if wostype == "DARWIN" :                                            # Under MacOS 
         ccron_file = "/var/at/tabs/%s" % (wuser)                        # Crontab File on MacOS
         if not os.path.exists("/var/at/tabs") :                         # Test if Dir. Exist
-            writelog("Crontab Directory /var/at/tabs doesn't exist ?",'bold')
-            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile),'bold')
+            writelog("Crontab Directory /var/at/tabs doesn't exist ?")
+            writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile))
             return(1)                                                   # Return to Caller with Err.
         try :                                                           # Try Create New cron file
             hcron = open(ccron_file,'a+')                               # Open Append Server Crontab
         except :                                                        # If could not create output
-            writelog("Error Opening %s file" % (ccron_file),'bold')     # Advise Usr couldn't create
+            writelog("Error Opening %s file" % (ccron_file))            # Advise Usr couldn't create
             writelog("Could not append crontab file")                   # Crontab file not appended
             return(1)
 
     writelog('')
     writelog('--------------------')
-    writelog("Creating SADMIN server crontab file (%s)" % (ccron_file),'bold')
+    writelog("Creating SADMIN server crontab file (%s)" % (ccron_file))
 
     # Populate SADMIN Server Crontab File
     hcron.write ("# SADMIN Server Crontab File \n")
@@ -688,16 +691,14 @@ def update_server_crontab_file(logfile,sroot,wostype,wuser) :
 
 
 
-#===================================================================================================
-# 
-# install_cfg2html() 
+
 # Make sure cfg2html is installed, if not then install it from $SADMIN/setup/pkg directory.
-#===================================================================================================
+# --------------------------------------------------------------------------------------------------
 def install_cfg2html(lpacktype,sosname,logfile,sroot) :
 
     # Validate package type - Only rpm & deb Supported
     if ((lpacktype != "deb") and (lpacktype != "rpm")):                 # Only rpm & deb Supported 
-        writelog ("[ ERROR ] Package type invalid (%s)" % (lpacktype),'bold')     # Advise User 
+        writelog ("[ ERROR ] Package type invalid (%s)" % (lpacktype))     # Advise User 
         return (False)                                                  # Return False to caller
 
     if (locate_command ("cfg2html") != "") :                            # Check if cfg2html install
@@ -705,45 +706,44 @@ def install_cfg2html(lpacktype,sosname,logfile,sroot) :
         return (True)                                                   # Return True to caller)
 
     if (lpacktype == "deb"):                                            # Is Debian Style Package
-        cmd =  "apt-get -y %s/pkg/cfg2html.deb >> %s  2>&1" % (sroot,logfile) 
-        #writelog ("Running %s ..." % (cmd),"nonl")                      # Show what we are running
+        cmd = "apt install -y %s/pkg/cfg2html.deb >> %s  2>&1" % (sroot,logfile) 
         (ccode, cstdout, cstderr) = oscommand(cmd)                      # Run the apt-get command
         if (ccode == 0) :                                               # If command went ok
             writelog ("[ OK ] cfg2html installed.")                     # Advise user
             return (True)                                               # Return True to caller
         else:                                                           # If we had error 
-            writelog ("[ ERROR ] Code is %d" % (ccode))                 # Advise user of error     
+            writelog ("[ ERROR ] %d running '%s'" % (ccode,cmd))        # Advise user of error
         
     if (lpacktype == "rpm"):                                            # Is RPM Style Package
         cmd =  "dnf install -y %s/pkg/cfg2html.rpm >> %s  2>&1" % (sroot,logfile) 
-        #writelog ("Running %s ..." % (cmd),"nonl")                      # Show what we are running
         (ccode, cstdout, cstderr) = oscommand(cmd)                      # Run the dnf command
         if (ccode == 0) :                                               # If command went ok
             writelog ("[ OK ] cfg2html installed.")                     # Advise user
             return (True)                                               # Return True to caller
         else:                                                           # If we had error 
-            writelog ("[ ERROR ] Code is %d" % (ccode))                 # Advise user of error 
+            writelog ("[ ERROR ] %d running '%s'" % (ccode,cmd))        # Advise user of error
  
     return (False)                                                      # Return False to caller
 
 
 
-#===================================================================================================
-# MAKE SURE SADMIN SUDO FILE IS IN PLACE
-#===================================================================================================
+
+
+# Make Sure Sadmin Sudo File Is In Place
+# --------------------------------------------------------------------------------------------------
 def update_sudo_file(sroot,logfile,wuser) :
 
     writelog('')
     writelog('--------------------')
-    writelog("Creating '%s' user sudo file" % (wuser),'bold')
+    writelog("Creating '%s' user sudo file" % (wuser))
     sudofile = "/etc/sudoers.d/033_%s" % (wuser)
     writelog("  - Creating SADMIN sudo file (%s)" % (sudofile))
 
 
     # Check if sudoers directory exist - Procedure may not be supported on this O/S
     if not os.path.exists("/etc/sudoers.d"):
-        writelog("SUDO Directory /etc/sudoers doesn't exist ?",'bold')
-        writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile),'bold')
+        writelog("SUDO Directory /etc/sudoers doesn't exist ?")
+        writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile))
         return
 
     # If SADMIN sudo file exist, delete it and recreate it
@@ -756,7 +756,7 @@ def update_sudo_file(sroot,logfile,wuser) :
     try : 
         hsudo = open(sudofile,'w')                                      # Open sudo file
     except :                                                            # If could not create output
-        writelog("Error Opening %s file" % (sudofile),'bold')           # Advise Usr couldn't create
+        writelog("Error Opening %s file" % (sudofile))                  # Advise Usr couldn't create
         writelog("Could not adjust 'sudo' configuration")               # Sudo file not updated
         sys.exit(1) 
     hsudo.write ('\nDefaults  !requiretty')                             # Session don't require tty
@@ -789,13 +789,13 @@ def update_sudo_file(sroot,logfile,wuser) :
 
 
 
-#===================================================================================================
-# IF FIREWALL IS RUNNING - OPEN PORT (80 & 443 ) FOR HTTP/HTTPS
+
+# If Firewall Is Running - Open Port (80 & 443 ) For Http/Https
 #===================================================================================================
 def rpm_firewall_rule(ussh_port) :
     writelog('')
     writelog('--------------------')
-    writelog("Checking Firewall Information",'bold')
+    writelog("Checking Firewall Information")
 
     # Check if the command 'firewalld-cmd' is present on system - If not return to caller
     writelog("  - Checking Firewall ... ","nonl")
@@ -875,7 +875,7 @@ def locate_package(lpackages,lpacktype) :
         writelog ("Package Type received in locate_package is %s" % (lpacktype))
 
     if ((lpacktype != "deb") and (lpacktype != "rpm")):                 # Only rpm & deb Supported 
-        writelog ("Package type invalid (%s)" % (lpacktype),'bold')     # Advise User UnSupported
+        writelog ("Package type invalid (%s)" % (lpacktype))     # Advise User UnSupported
         return (False)                                                  # Return False to caller
 
     found = True                                                        # Assume will found Package
@@ -894,7 +894,7 @@ def locate_package(lpackages,lpacktype) :
                 if (ccode != 0):                                        # If package wasn't found
                     found = False                                       # Found Package is now false
             else:                                                       # Not rpm or deb pkg style
-                writelog ("Package type (%s) not supported" % (lpacktype),'bold') # Advise User 
+                writelog ("Package type (%s) not supported" % (lpacktype)) # Advise User 
                 cmd_path=''                                             # Command path set blank
                 found = False
     return(found)                                                       # Return True or False
@@ -912,10 +912,10 @@ def satisfy_requirement(stype,sroot,packtype,logfile,sosname,sosver,sosbits,sosa
     writelog ("--------------------")
     if (stype == 'C'):
         req_work = req_client                                           # Move CLient Dict in WDict.
-        writelog ("Verifying SADMIN Client Package requirements",'bold')  # Show User what we do
+        writelog ("Verifying SADMIN Client Package requirements")  # Show User what we do
     else:
         req_work = req_server                                           # Move Server Dict in WDict.
-        writelog ("Verifying SADMIN Server package requirements",'bold')  # Show User what we do
+        writelog ("Verifying SADMIN Server package requirements")  # Show User what we do
     writelog (" ")
 
     # If Debian Package, Refresh The Local Repository 
@@ -961,12 +961,6 @@ def satisfy_requirement(stype,sroot,packtype,logfile,sosname,sosver,sosbits,sosa
             writelog ("[ INFO ] 'ReaR' Backup & Recovery tool isn't supported on %s." % (sosarch)) 
             continue                                                    # Proceed with Next Package
 
-        # 'lsb_release' package is present on all platform.
-        #   - Except RHEL 7-8, package name is named "redhat-lsb-core'.
-        if (needed_packages == "lsb_release") : 
-            if (sosname in rhel_family and sosver < 9) : 
-                needed_packages = "redhat-lsb-core" 
-
         if locate_package(needed_packages,packtype) :                   # If Package is installed
             writelog ("[ OK ] Package '%s' already installed." % (needed_packages))  # Check Result
             continue                                                    # Proceed with Next Package
@@ -978,7 +972,7 @@ def satisfy_requirement(stype,sroot,packtype,logfile,sosname,sosver,sosbits,sosa
         # Install Missing Packages 
         # Setup the command to install missing package
         if (packtype == "deb") :                                        # If Package type is '.deb'
-            icmd = "DEBIAN_FRONTEND=noninteractive "                    # No Prompt While installing
+            icmd = "DEBIAN_FRONTEND =noninteractive "                    # No Prompt While installing
             icmd += "apt -y install %s >>%s 2>&1" % (needed_packages,logfile)
         if (packtype == "rpm") :                                        # If Package type is '.rpm'
             if (needed_repo == "epel") and (sosname != "FEDORA"):       # Repo needed is EPEL
@@ -1087,7 +1081,7 @@ def add_server_to_db(sserver,dbroot_pwd,sdomain):
     server    = sserver.split('.')                                      # Split FQDN Server Name
     sname     = server[0]                                               # Only Keep Server Name
     writelog('')
-    writelog("Inserting '%s' system in database ... " % (sname),'bold') # Show adding Server
+    writelog("Inserting '%s' system in database ... " % (sname)) # Show adding Server
     #
     cnow    = datetime.datetime.now()                                   # Get Current Time
     curdate = cnow.strftime("%Y-%m-%d")                                 # Format Current date
@@ -1175,7 +1169,7 @@ def setup_mysql(sroot,sserver,sdomain,sosname):
     
     writelog ('  ')
     writelog ('--------------------')
-    writelog ("Setup SADMIN MariaDB Database",'bold')
+    writelog ("Setup SADMIN MariaDB Database")
 
     # Copy SADMIN MariaDB config in /etc/my.cnf.d (Problem on old MariabDB Version)
     mysql_file1 = "%s/setup/etc/sadmin.cnf" % (sroot)                   # MariaDB sadmin cfg file
@@ -1254,17 +1248,17 @@ def setup_mysql(sroot,sserver,sdomain,sosname):
             writelog ("Return code is %d" % (ccode))                    # Show Return Code No
             writelog ("Standard out is %s" % (cstdout))                 # Print command stdout
             writelog ("Standard error is %s" % (cstderr))               # Print command stderr
-            writelog ("ERROR: Cannot continue sadmin database setup",'bold')
+            writelog ("ERROR: Cannot continue sadmin database setup")
             time.sleep(2)                                               # Sleep 2 Seconds
             return (1)                                                  # Abort MySQL Setup
-    writelog("Access to Database is working ...",'bold')                # Access to Database went OK
+    writelog("Access to Database is working ...")                # Access to Database went OK
 
 
     # Check if the initial Database Load SQL is present (sadmin.sql) -------------------------------
     init_sql = "%s/setup/etc/sadmin.sql" % (sroot)                      # Initial DB Load SQL File
     if not os.path.isfile(init_sql):                                    # Initial SQL don't exist
-        writelog("Initial Load SADMIN SQL Data (%s) file is missing" % (init_sql),'bold')
-        writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile),'bold')
+        writelog("Initial Load SADMIN SQL Data (%s) file is missing" % (init_sql))
+        writelog('Send log (%s) and submit problem to support@sadmin.ca' % (logfile))
         return (1)
 
 
@@ -1286,7 +1280,7 @@ def setup_mysql(sroot,sserver,sdomain,sosname):
         writelog('  ')                                                  # Space Line
         writelog('----------')                                          # Separation Line
         cmd = "mysql -u root -p%s < %s" % (dbroot_pwd,init_sql)         # SQL Cmd to Load DB
-        writelog("Loading initial data in SADMIN database ... ",'bold') # Load Initial Database 
+        writelog("Loading initial data in SADMIN database ... ") # Load Initial Database 
         ccode,cstdout,cstderr = oscommand(cmd)                          # Execute MySQL Lload DB
         if (ccode != 0):                                                # If problem deleting user
             writelog ("Problem loading the database ...")               # Advise User
@@ -1456,7 +1450,7 @@ def setup_webserver(sroot,spacktype,sdomain,semail):
     writelog ('  ')
     writelog ('  ')
     writelog ('--------------------')
-    writelog ("Setup SADMIN Web Site",'bold')
+    writelog ("Setup SADMIN Web Site")
     writelog ('  ')
 
     # Set the name of Web Server Service depending on Linux O/S
@@ -1645,7 +1639,7 @@ def setup_webserver(sroot,spacktype,sdomain,semail):
     if (ccode == 0):
         writelog( " Done ")
     else:
-        writelog ("Problem Starting the Web Server",'bold')
+        writelog ("Problem Starting the Web Server")
         writelog ("%s - %s" % (cstdout,cstderr))        
 
     # Enable Web Server Service so it restart upon reboot
@@ -1655,7 +1649,7 @@ def setup_webserver(sroot,spacktype,sdomain,semail):
     if (ccode == 0):
         writelog( " Done ")
     else:
-        writelog ("Problem enabling Web Server Service",'bold')
+        writelog ("Problem enabling Web Server Service")
         writelog ("%s - %s" % (cstdout,cstderr))        
  
 
@@ -1862,18 +1856,19 @@ def set_sadmin_env(ver) :
 #===================================================================================================
 #
 def create_sadmin_config_file(sroot,sostype):
-    cfgfile="%s/cfg/sadmin.cfg" % (sroot)                               # Set Full Path to cfg File
-    cfgfileo="%s/cfg/.sadmin.cfg" % (sroot)                             # Template for sadmin.cfg
+    cfgfile="%s/cfg/sadmin.cfg" % (sroot)                               # Full Path to sadmin.cfg
+    cfgfileo="%s/cfg/.sadmin.cfg" % (sroot)                             # Template of sadmin.cfg
     if os.path.exists(cfgfile)==False:                                  # If sadmin.cfg Not Found
         try:
             shutil.copyfile(cfgfileo,cfgfile)                           # Copy Template 2 sadmin.cfg
         except IOError as e:
-            writelog("Unable to copy file. %s" % e)                     # Advise user before exiting
+            writelog("[ ERROR ] Unable to copy file. %s" % e)           # Advise user before exiting
             sys.exit(1)                                                 # Exit to O/S With Error
         except:
-            writelog("Unexpected error:", sys.exc_info())               # Advise Usr Show Error Msg
+            writelog("[ ERROR ] Unexpected error:", sys.exc_info())     # Advise Usr Show Error Msg
             sys.exit(1)                                                 # Exit to O/S with Error
-    writelog ("  - Initial SADMIN configuration file (%s) created." % (cfgfile)) # Advise User
+
+    writelog ("[ OK ] The initial SAdmin configuration file (%s) is created." % (cfgfile))
     writelog (' ')
     
 
@@ -1967,7 +1962,7 @@ def update_postfix_cf(sroot,sname,svalue,show=True):
         sys.exit(1)                                                     # Exit to O/S with Error
 
     if (show) : 
-        writelog ("[%s] set to '%s' in %s" % (sname,svalue,wcfg_file),'bold') 
+        writelog ("[%s] set to '%s' in %s" % (sname,svalue,wcfg_file)) 
 
 
 
@@ -2017,7 +2012,7 @@ def update_sadmin_cfg(sroot,sname,svalue,show=True):
         sys.exit(1)                                                     # Exit to O/S with Error
 
     if (show) : 
-        writelog ("[%s] set to '%s' in %s" % (sname,svalue,wcfg_file),'bold') # Bold Attr. Name in sadmin
+        writelog ("[%s] set to '%s' in %s" % (sname,svalue,wcfg_file)) # Bold Attr. Name in sadmin
 
 
 
@@ -2062,7 +2057,7 @@ def accept_field(sroot,sname,sdefault,sprompt,stype="A",smin=0,smax=3):
     writelog (" ")
     writelog ("----------")
     if sname != "" : 
-        writelog ("[%s]" % (sname),'bold')                              # Bold Attr. Name in sadmin
+        writelog ("[%s]" % (sname))                              # Bold Attr. Name in sadmin
 
     # Display field documentation file  
     docname = "%s/setup/msg/%s.txt" % (sroot,sname.lower())             # Set Documentation FileName
@@ -2136,87 +2131,113 @@ def setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,s
     if (locate_command('rpm')   != "") : packtype="rpm"                 # Is rpm command on system ? 
     if (locate_command('dpkg')  != "") : packtype="deb"                 # is deb command on system ?
 
-    # Make sure postfix is installed
+    # Will to setup install missing postfix requirements packages.
     writelog("Configuring postfix ... please wait ...")
-
     if (packtype == "deb") :                                            # If Package type is '.deb'
         needed_packages="postfix libsasl2-modules ca-certificates"
         icmd = "DEBIAN_FRONTEND=noninteractive "                        # No Prompt While installing
         icmd += "apt -y install %s >>%s 2>&1" % (needed_packages,'/dev/null')
-
     if (packtype == "rpm") :                                            # If Package type is '.rpm'
         needed_packages="postfix cyrus-sasl-lib cyrus-sasl-plain"
         icmd = "dnf install -y %s >>%s 2>&1" % (needed_packages,'/dev/null')
 
+
+    # Install postfix and is requirements packages.
     ccode, cstdout, cstderr = oscommand(icmd)
     if (ccode != 0) : 
         writelog("[ WARNING ] Could not install package '$needed_packages' on %s." % sosname.capitalize())
+        return 1
 
+
+    # Check if postfix main configuration file is present, if not postfix installation problem.
     maincf="/etc/postfix/main.cf"                                       # Postfix Config FileName
-    if not os.path.isfile(maincf): return                               # Postfix not installed
+    if not os.path.isfile(maincf) :
+        writelog ("The file %s does not exist, can't configure postfix." % maincf)
+        return 1
 
-    # Update lines in main.cf
-    #update_postfix_cf(sroot,"inet_interfaces","\$myhostname,localhost")
-    
-    update_postfix_cf(sroot,"smtp_use_tls","yes")
+
+    # Delete any email in queue
+    writelog ("Make sure we begin with an empty mail queue.")
+    ccode, cstdout, cstderr = oscommand("postsuper -d ALL")
+    if (ccode != 0) : 
+        writelog("[ WARNING ] Could not clear the mail queue with 'postsuper -d ALL'")
+    writelog ("") 
+
+
+    # Turns on SASL authentication 
     update_postfix_cf(sroot,"smtp_sasl_auth_enable","yes")
-    update_postfix_cf(sroot,"smtp_sasl_security_options","noanonymous")
-    update_postfix_cf(sroot,"smtp_sasl_password_maps","hash:/etc/postfix/sasl_passwd")
-    relayhost =  "[%s]:%d" % (wsmtp_server,wsmtp_port)  
-    update_postfix_cf(sroot,"relayhost",relayhost)
 
-    # myhostname FQDN
+    # Disallow anonymous logins
+    update_postfix_cf(sroot,"smtp_sasl_security_options","noanonymous")
+
+    # Points outgoing SMTP client to a lookup table of SASL usernames & passwords for authenticating
+    update_postfix_cf(sroot,"smtp_sasl_password_maps","hash:/etc/postfix/sasl_passwd")
+
+    # Set SMTP relay host 
+    update_postfix_cf(sroot,"relayhost","[%s]:%d" % (wsmtp_server,wsmtp_port))
+
+    # Set Hostname to the fully-qualified domain name (FQDN) of the mail server.
     update_postfix_cf(sroot,"myhostname",socket.gethostname().split('.')[0]) 
 
     # Limit Protocol to IPv4 only, since Gmail doesn't support IPv6 yet.
     update_postfix_cf(sroot,"inet_protocols","ipv4")
 
-    # Domain name
+    # Set the parent domain name for your mail host 
     update_postfix_cf(sroot,"mydomain",wdomain)
     
-    # Ethernet interfaces
+    # Network interface IP addresses (or hostnames) that the mail system listens on to receive mail.
     update_postfix_cf(sroot,"inet_interfaces","localhost") 
 
-    # The list of "trusted" remote SMTP clients that have more privileges than "strangers".
-    # In particular, "trusted" SMTP clients are allowed to relay mail through Postfix.
+    # List of trusted IP addresses and subnets that can relay mail through your server 
+    # without SMTP authentication.
     update_postfix_cf(sroot,"mynetworks","127.0.0.0/8") 
 
     # Mandatory TLS encryption.
+    # none: Disables TLS completely, may: Most common internet SMTP, encrypt: Mandatory TLS encryption.
     update_postfix_cf(sroot,"smtp_tls_security_level","encrypt")
 
-    # myorigin = Domain
-    #update_postfix_cf(sroot,"myorigin",wdomain)
+    # Sets the domain name that locally posted mail appears to come from.
+    update_postfix_cf(sroot,"myorigin",wdomain)
 
-    if (packtype == "deb") : 
+    # Specifies a single PEM-formatted file containing root Certificate Authority (CA) certificates
+    # used by SMTP client to verify remote mail server certificates during outgoing TLS connections.
+    if (packtype == "deb") :                                            # If Debian Family, deb
         update_postfix_cf(sroot,"smtp_tls_CAfile","/etc/ssl/certs/ca-certificates.crt")
-    else : 
+    else :                                                              # If RedHat Family, rpm
         update_postfix_cf(sroot,"smtp_tls_CAfile","/etc/pki/tls/certs/ca-bundle.crt")
 
-    # Create/Update /etc/postfix/sasl_passwd  
+
+    # Create,Recreate /etc/postfix/sasl_passwd  
     pfix_pwd = "/etc/postfix/sasl_passwd"
     sasl =  "[%s]:%d %s:%s\n" % (wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd) 
+    if DEBUG: writelog ("slsl line is '%s'\n" % (sasl))                 # Added line to sasl_passwd)
     fpw = open(pfix_pwd,'w')                                            # Will become sass_passwd
     fpw.write (sasl)                                                    # Server:port User:Pwd
     fpw.close()                                                         # Close file
-    os.chmod(pfix_pwd, 0o600)
+    os.chmod(pfix_pwd, 0o600)                                           # 600 /etc/postfix/sasl_passwd
 
-    ccode,cstdout,cstderr = oscommand("postmap %s" % (pfix_pwd))
-    if (ccode != 0):
-        writelog ("Problem running 'postmap %s' command." % (pfix_pwd))
-        writelog ("%s - %s" % (cstdout,cstderr)) 
-    
-    writelog("Restarting postfix ... please wait ...")
+
+    # Encrypt the sasl_passwd file to sasl_passwd.db.
+    writelog ("")                                                       # Just a white line.
+    CMD="postmap %s" % (pfix_pwd)                                       # Set command we want to run
+    ccode,cstdout,cstderr = oscommand("$CMD")                           # Execute the command(s)
+    if (ccode != 0):                                                    # No error running command
+        writelog ("[ ERROR ] Problem running 'postmap %s' command." % (pfix_pwd))
+        writelog ("%s - %s" % (cstdout,cstderr))                        # Show ErrNo. & Errmsg
+    else : 
+        writelog ("[ OK ] SASL file encrypted now.")                    # Show our command succeeded
+
+
+    # Enable & restart postfix
+    writelog ("")
+    writelog("EnabRestarting postfix ... please wait ...")
     ccode,cstdout,cstderr = oscommand("systemctl restart postfix && systemctl enable postfix") 
     if (ccode != 0):
-        writelog ("Problem restarting postfix ")
+        writelog ("[ ERROR ] Problem restarting postfix ")
         writelog ("%s - %s" % (cstdout,cstderr)) 
-    
-    #writelog ("Changing finger information for root")
-    #ccode,cstdout,cstderr = oscommand("chfn -f sadmin root")
-    #if (ccode != 0):
-    #    writelog ("Problem running postmap command")
-    #    writelog ("%s - %s" % (cstdout,cstderr)) 
-    
+    else : 
+        writelog ("[ OK ] 'postfix' restarted and enabled.") 
+
     return()
 
 
@@ -2265,12 +2286,12 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
         wcfg_mail_addr = accept_field(sroot,"SADM_MAIL_ADDR",sdefault,sprompt)
         x = wcfg_mail_addr.split('@')                                   # Split Email Entered 
         if (len(x) != 2):                                               # If not 2 fields = Invalid
-            writelog ("Invalid email address - no '@' sign",'bold')     # Advise user no @ sign
+            writelog ("Invalid email address - no '@' sign")     # Advise user no @ sign
             continue                                                    # Go Back Re-Accept Email
         try :
             xip = socket.gethostbyname(x[1])                            # Try Get IP of Domain
         except (socket.gaierror) as error :                             # If Can't - domain invalid
-            writelog ("The domain %s is not valid" % (x[1]),'bold')     # Advise User
+            writelog ("The domain %s is not valid" % (x[1]))     # Advise User
             continue                                                    # Go Back re-accept email
         break                                                           # Ok Email seem valid enough
     update_sadmin_cfg(sroot,"SADM_MAIL_ADDR",wcfg_mail_addr)            # Update Value in sadmin.cfg 
@@ -2289,7 +2310,7 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
     try :
         sdefault = socket.getfqdn(socket.gethostname(  )).split('.',1)[1] # Get Domain Name of host
     except (IndexError) as error :
-        sdefault = ".local"
+        sdefault = "local"
     while True:   
         sprompt  = "Enter default domain name"                          # Prompt for Domain Name
         wcfg_domain = accept_field(sroot,"SADM_DOMAIN",sdefault,sprompt)# Accept Default Domain Name
@@ -2340,6 +2361,7 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
         break
     update_sadmin_cfg(sroot,"SADM_SMTP_SERVER",wsmtp_server)            # Update Value in sadmin.cfg
 
+
     # Accept smtp server port (25, 465, 587 or 2525)
     # For Google it's 'smtp.gmail.com'
     sdefault = 587                                                      # Default SMTP Port No.
@@ -2352,6 +2374,7 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
         break
     update_sadmin_cfg(sroot,"SADM_SMTP_PORT",wsmtp_port)                # Update Value in sadmin.cfg
 
+
     # Accept sender email address
     sdefault = "account@gmail.com"                                      # Default SMTP Port No.
     sprompt  = "Enter sender email address "                            # Prompt for Answer
@@ -2360,15 +2383,16 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
         wsmtp_sender = accept_field(sroot,"SADM_SMTP_SENDER",sdefault,sprompt)
         x = wsmtp_sender.split('@')                                     # Split Email Entered 
         if (len(x) != 2):                                               # If not 2 fields = Invalid
-            writelog ("Invalid email address - no '@' sign",'bold')     # Advise user no @ sign
+            writelog ("Invalid email address - no '@' sign")     # Advise user no @ sign
             continue                                                    # Go Back Re-Accept Email
         try :
             xip = socket.gethostbyname(x[1])                            # Try Get IP of Domain
         except (socket.gaierror) as error :                             # If Can't - domain invalid
-            writelog ("The domain %s is not valid" % (x[1]),'bold')     # Advise User
+            writelog ("The domain %s is not valid" % (x[1]))     # Advise User
             continue                                                    # Go Back re-accept email
         break        
     update_sadmin_cfg(sroot,"SADM_SMTP_SENDER",wsmtp_sender)            # Update Value in sadmin.cfg
+
 
     # Accept smtp email user password 
     sdefault = ""                                                       # No Default for user pwd 
@@ -2382,6 +2406,7 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
         break
     writelog(" ")
     setup_postfix(sroot,wostype,wsmtp_server,wsmtp_port,wsmtp_sender,wsmtp_pwd,sosname,wcfg_domain) 
+
 
     # Accept the maximum number of lines we want in every log produce
     #sdefault = 400                                                      # 0= nolimit 
@@ -2408,7 +2433,7 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
             if line.startswith( "%s:" % (wcfg_group) ):                 # If Line start with Group:
                 found_grp = True                                        # Found Grp entered in file
     if (found_grp == True):                                             # Group were found in file
-        writelog("Group %s is an existing group" % (wcfg_group),'bold') # Existing group Advise User 
+        writelog("Group %s is an existing group" % (wcfg_group)) # Existing group Advise User 
     else:
         writelog ("Creating group '%s' ... " % (wcfg_group),"nonl")     # Show creating the group
         if wostype == "LINUX" :                                         # Under Linux
@@ -2437,8 +2462,8 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
             if line.startswith( "%s:" % (wcfg_user) ):                  # Line Start with user name 
                 found_usr = True                                        # Found User in passwd file
     if (found_usr == True):                                             # User Name found in file
-        writelog ("User '%s' is an existing user" % (wcfg_user),'bold')   # Existing user Advise user
-        writelog ("Add user '%s' to group '%s'." % (wcfg_user,wcfg_group),'bold')
+        writelog ("User '%s' is an existing user" % (wcfg_user))   # Existing user Advise user
+        writelog ("Add user '%s' to group '%s'." % (wcfg_user,wcfg_group))
         if wostype == "LINUX" :                                         # Under Linux
             cmd = "usermod -g %s %s" % (wcfg_group,wcfg_user)           # Add group to User Command 
             ccode, cstdout, cstderr = oscommand(cmd)                    # Go Create User
@@ -2466,8 +2491,8 @@ def setup_sadmin_config_file(sroot,wostype,sosname):
             #cmd = "echo 'Gotham20!' | passwd --stdin %s" % (wcfg_user)     # Cmd to assign password
             cmd = "usermod -p '$6$gfz87SfX$XA2N1ZXl79D3Z2C/gtp1d1rba7TenH2XzweeF9oKGIMGzdabzxKF8f9SCsu7m304BoCjal.h/UGMJ4UUKMuF4/' %s" % (wcfg_user)
             ccode, cstdout, cstderr = oscommand(cmd)                    # Go Assign Password
-            #writelog ("The password 'Gotham20!' have been assign to '%s' user." % (wcfg_user),'bold') 
-            #writelog ("We strongly recommend that you change it after installation.",'bold') 
+            #writelog ("The password 'Gotham20!' have been assign to '%s' user." % (wcfg_user)) 
+            #writelog ("We strongly recommend that you change it after installation.") 
         if wostype == "AIX" :                                           # Under AIX
             cmd = "mkuser pgrp='%s' -s /bin/ksh " % (wcfg_group)        # Build mkuser command
             cmd += " home='%s' " % (os.environ.get('SADMIN'))           # Set Home Directory
@@ -2650,14 +2675,15 @@ def run_script(sroot,sname):
 #
 def end_message(sroot,sdomain,sserver,stype):
     writelog ("\n\n\n")
-    writelog ("SADMIN tools successfully installed",'bold')
-    writelog ("===========================================================================")
-    writelog ("You need to logout & log back in before using SADMIN (or reboot).")
-    writelog ("Or you can type the command ; 'source /etc/profile.d/sadmin.sh', ")
-    writelog ("that will define the 'SADMIN' environment variable.")
+    writelog ("SADMIN tools successfully installed")
+    writelog ("")
+    writelog ("To activate 'SAdmin', we need to let it know the directory where we installed it.")
+    writelog ("You need to logout and log back in.")
+
+    # For Server Only 
     if (stype == "S") :
         writelog (" ")
-        writelog ("TAKE A LOOK AT 'SADMIN' WEB INTERFACE.",'bold')
+        writelog ("TAKE A LOOK AT 'SADMIN' WEB INTERFACE.")
         writelog ("The Web interface is available at : https://sadmin.%s" % (sdomain))
         writelog ("  - Use it to add, update and delete system in your server farm.")
         writelog ("  - View performance graph of your systems up to two years in the past.")
@@ -2668,27 +2694,28 @@ def end_message(sroot,sdomain,sserver,stype):
         writelog ("    - You can then view any system script log and result file on the web interface (or CLI).")
         writelog ("  - SADMIN is tested without SELinux 'SELINUX=disabled' in /etc/selinux/config.")
         writelog ("    - If you need to use it, modify the configuration to access the web interface.")
+
+    # For Server and Clients 
     writelog (" ")
-    writelog ("RUN ONE OF THE TEMPLATES",'bold')
+    writelog ("RUN ONE OF THE TEMPLATES and DEMO")
+    writelog ("  - $ sudo $SADMIN/bin/sadmlib_std_demo.sh")
+    writelog ("  - $ sudo $SADMIN/bin/sadmlib_std_demo.py")
     writelog ("  - $ sudo $SADMIN/bin/templates/sadm_template.sh")
     writelog ("  - $ sudo $SADMIN/bin/templates/sadm_template.py")
     writelog ("  - $ sudo $SADMIN/bin/templates/sadm_template_menus.sh")
     writelog (" ")
-    writelog ("CREATE YOUR OWN SCRIPT USING SADMIN TEMPLATES",'bold')
+    writelog ("USE THE WRAPPER TO RUN YOUR EXISTING SCRIPT & ENJOY THE BENEFITS.")
+    writelog ("  - $SADMIN/bin/sadm_wrapper.sh /YourPath/YourScript.sh")
+    writelog (" ")
+    writelog ("CREATE YOUR OWN SCRIPT USING SADMIN TEMPLATES")
     writelog ("  - cp $SADMIN/bin/templates/sadm_template.sh $SADMIN/usr/bin/ScriptName.sh")
     writelog ("  - cp $SADMIN/bin/templates/sadm_template.py $SADMIN/usr/bin/ScriptName.py")
     writelog ("  - Visit the Bash template documentation page at https://sadmin.ca/sadm-template-sh/")
     writelog ("  - Visit the Python template documentation page at https://sadmin.ca/sadm-template-py/")
     writelog ("  - Run any of the templates and see how simple they are.") 
     writelog (" ")
-    writelog ("RUN ONE OF THE LIBRARY USAGE DEMO",'bold')
-    writelog ("  - $ sudo $SADMIN/bin/sadmlib_std_demo.sh")
-    writelog ("  - $ sudo $SADMIN/bin/sadmlib_std_demo.py")
-    writelog (" ")
-    writelog ("USE THE WRAPPER TO RUN YOUR EXISTING SCRIPT & ENJOY THE BENEFITS.",'bold')
-    writelog ("  - $SADMIN/bin/sadm_wrapper.sh /YourPath/YourScript.sh")
     writelog ("\n===========================================================================")
-    writelog ("ENJOY !!",'bold')
+    writelog ("ENJOY !!")
 
 
 
@@ -2702,7 +2729,7 @@ def sadmin_service(sroot):
 
     writelog (" ")
     writelog ("----------")
-    writelog ("Creating SADMIN service unit",'bold')
+    writelog ("Creating SADMIN service unit")
 
     ifile="%s/cfg/.sadmin.service" % (sroot)                            # Input Source Service file
     ofile="/etc/systemd/system/sadmin.service"                          # Output sadmin service file
@@ -2782,7 +2809,7 @@ def mainflow(sroot):
     update_client_crontab_file(logfile,sroot,wostype,uuser)             # Create SADM User Crontab 
 
     # Functions excuted if only installing a SADMIN Server .
-    if (stype == 'S') :                                                 # If install SADMIN Server
+    if (stype == 'S') :                                                 # If install SADMIN [S]erver
         #update_host_file(udomain,uip)                                   # Update /etc/hosts file
         satisfy_requirement('S',sroot,packtype,logfile,sosname,sosver,sosbits,sosarch) 
         if (packtype == "rpm"): rpm_firewall_rule(ussh_port)            # Open HTTP/HTTPS/SSH Ports
@@ -2796,9 +2823,9 @@ def mainflow(sroot):
     writelog ('  ')
     writelog ('  ')
     writelog ('--------------------')
-    writelog ("Run initial SADMIN daily scripts to feed database and web interface",'bold')
+    writelog ("Run initial SADMIN daily scripts to feed database and web interface")
     writelog ('  ')
-    writelog ("Running Client Scripts",'bold')
+    writelog ("Running Client Scripts")
     os.environ['SADMIN'] = sroot                                        # Define SADMIN For Scripts
     run_script(sroot,"sadm_create_sysinfo.sh")                          # Server Spec in dat/dr dir.
     run_script(sroot,"sadm_client_housekeeping.sh")                     # Validate Owner/Grp/Perm
@@ -2813,7 +2840,7 @@ def mainflow(sroot):
     # Run First SADM Server Script to feed Web interface and Database
     if (stype == "S"):                                                  # If Server Installation
         writelog ('  ')
-        writelog ("Running Server Scripts",'bold')
+        writelog ("Running Server Scripts")
         run_script(sroot,"sadm_fetch_clients.sh")                       # Grab Status from clients
         run_script(sroot,"sadm_daily_farm_fetch.sh")                    # mv ClientData to ServerDir
         run_script(sroot,"sadm_server_housekeeping.sh")                 # Validate Owner/Grp/Perm
