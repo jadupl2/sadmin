@@ -84,6 +84,7 @@
 #@2024_09_02 install v3.39 Some screen output were not included in the log.
 #@2026_12_05 install v3.40 Minor change mainly comments
 #@2026_12_09 install v3.41 Minor change mainly comments
+#@2026_12_18 install v3.42 Remove 'host'command requirement.
 # --------------------------------------------------------------------------------------------------
 trap 'echo "Process Aborted ..." ; exit 1' 2                            # INTERCEPT The Control-C
 #set -x
@@ -93,7 +94,7 @@ trap 'echo "Process Aborted ..." ; exit 1' 2                            # INTERC
 # Script environment variables
 #===================================================================================================
 export DEBUG_LEVEL=0                                                    # 0=NoDebug Higher=+Verbose
-export SADM_VER='3.41'                                                  # Your Script Version
+export SADM_VER='3.42'                                                  # Your Script Version
 export SADM_PN="${0##*/}"                                               # Script name
 export SADM_HOSTNAME=$(hostname -s)                                     # Current Host name
 export SADM_INST=$(echo "$SADM_PN" |cut -d'.' -f1)                      # Script name without ext.
@@ -664,12 +665,11 @@ get_sysinfo()
 
     tput clear 
     cat << EOF
-     ____    _       _           _       
-    / ___|  / \   __| |_ __ ___ (_)_ __  
-    \___ \ / _ \ / _` | '_ ` _ \| | '_ \ 
-     ___) / ___ \ (_| | | | | | | | | | |
-    |____/_/   \_\__,_|_| |_| |_|_|_| |_|
-
+ ____    _       _           _       
+/ ___|  / \   __| |_ __ ___ (_)_ __  
+\___ \ / _ \ / _` | '_ ` _ \| | '_ \ 
+ ___) / ___ \ (_| | | | | | | | | | |
+|____/_/   \_\__,_|_| |_| |_|_|_| |_|
 EOF
 
     # Get  OS Name, Version, package type
@@ -689,7 +689,7 @@ EOF
     
     check_python3                                                       # Check Python3 sadmin req.
     check_host_command                                                  # Check 'host' cmd installed
-    check_hostname                                                      # Current host in /etc/hosts
+    #check_hostname                                                      # Current host in /etc/hosts
 
     # If SELinux present and activated, make it temporarily permissive until next reboot
     if [ "$SADM_PACKTYPE" = "rpm" ] ; then check_selinux ; fi
