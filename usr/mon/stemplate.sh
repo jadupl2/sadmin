@@ -52,12 +52,13 @@ main_process()
     echo "Starting script $PN on ${HOSTNAME} `date`"                    # Print Script Header
 
     # Example : As a place holder, for this template, check if file exist
+    LOG_FILE="${SADMIN}/log/${HOSTNAME}_${INST}.log"                    # Log File to use
     FILENAME="${SADM_TMP_DIR}/${INST}.$$"                               # Example FileName to test 
     touch "$FILENAME"                                                   # Create/Update empty file
     echo -e "Test if file $FILENAME exist ..."                          # Inform user and log 
     if [ -r $FILENAME ]                                                 # If file readable
         then echo "File $FILENAME exist"                                # Inform user and log 
-             ls -l $FILENAME | tee -a $SADM_LOG                         # Proove it exist
+             ls -l $FILENAME | tee -a $LOG_FILE                         # Proove it exist
              RC=0                                                       # ReturnCode = 0
         else echo "File $FILENAME doesn't exist"                        # Inform user and log 
              RC=1                                                       # ReturnCode = 1
